@@ -83,11 +83,8 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
 
     _alustaLaitteet();
 
-    // Haetaan huomisen hinnat heti sovelluksen käynnistyessä.
     _haeHuomisenHinnat();
 
-    // Julkaisuaikana tarkistetaan hinnat puolen tunnin välein.
-    // Muina aikoina ylimääräisiä verkkopyyntöjä ei tehdä.
     _automaattinenPaivitysAjastin = Timer.periodic(
       const Duration(minutes: 30),
       (_) => _tarkistaAutomaattinenPaivitys(),
@@ -151,7 +148,6 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
     final nyt = DateTime.now();
     final minuutit = nyt.hour * 60 + nyt.minute;
 
-    // Tarkistetaan julkaisuaikana klo 13.30–16.00.
     if (minuutit < 13 * 60 + 30 || minuutit > 16 * 60) {
       return;
     }
@@ -285,7 +281,10 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
                     children: [
                       Text(
                         'Huomisen pörssisähkö',
-                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        style: Theme.of(context)
+                            .textTheme
+                            .titleMedium
+                            ?.copyWith(
                               fontWeight: FontWeight.bold,
                             ),
                       ),
@@ -309,7 +308,6 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
               ],
             ),
             const SizedBox(height: 12),
-
             if (_ladataanPorssihintoja && paiva == null)
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: 20),
@@ -476,7 +474,6 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
                   child: LinearProgressIndicator(),
                 ),
             ],
-
             const Divider(height: 24),
             Center(
               child: TextButton.icon(
@@ -641,28 +638,24 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
     _synkronoiTehoKentta(preset.tehoW);
   }
 
-  Future<void> _tallennaLaiteListaan() async {
-    final nimi = await naytaNimeaLaiteDialogi(
+  Future<void> _lisaaUusiLaite() async {
+    final uusiLaite = await naytaUusiLaiteDialogi(
       context,
-      oletusNimi: _valittuLaite,
+      oletusHinta: _hintaSntPerKwh,
     );
 
-    if (nimi == null || !mounted) return;
+    if (uusiLaite == null || !mounted) return;
 
     setState(() {
-      _laskuriId += 1;
-      _valittuLaite = nimi;
-
-      _tallennetutLaitteet.add(
-        TallennettuLaite(
-          id: 'laite-${DateTime.now().millisecondsSinceEpoch}-$_laskuriId',
-          nimi: nimi,
-          tehoW: _tehoW,
-          tunnitPaivassa: _tunnitPaivassa,
-          hintaSntPerKwh: _hintaSntPerKwh,
-        ),
-      );
+      _tallennetutLaitteet.add(uusiLaite);
+      _valittuLaite = uusiLaite.nimi;
+      _tehoW = uusiLaite.tehoW;
+      _tunnitPaivassa = uusiLaite.tunnitPaivassa;
+      _hintaSntPerKwh = uusiLaite.hintaSntPerKwh;
     });
+
+    _synkronoiTehoKentta(uusiLaite.tehoW);
+    _synkronoiHintaKentta(uusiLaite.hintaSntPerKwh);
 
     await _varasto.tallennaLaitteet(_tallennetutLaitteet);
 
@@ -670,8 +663,7 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('$nimi tallennettu pysyvästi.'),
-        duration: const Duration(seconds: 2),
+        content: Text('${uusiLaite.nimi} lisätty laitelistaan.'),
       ),
     );
   }
@@ -807,7 +799,6 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
             ),
             const SizedBox(height: 16),
 
-            // Uusi pörssisähkön hintanäkymä.
             _rakennaPorssisahkoKortti(),
 
             const SizedBox(height: 16),
@@ -832,27 +823,62 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
               },
             ),
             const SizedBox(height: 18),
-            const Text(
-              'Pikavalinnat:',
-              style: TextStyle(fontWeight: FontWeight.bold),
+
+            // Pieni pikavalinta valmiille laitteille.
+            Row(
+              children: [
+                Expanded(
+                  child: DropdownButtonFormField<String>(
+                    value: _presetit.any((p) => p.nimi == _valittuLaite)
+                        ? _valittuLaite
+                        : null,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Pikavalinta',
+                      prefixIcon: Icon(Icons.electrical_services),
+                      isDense: true,
+                      border: OutlineInputBorder(),
+                    ),
+                    hint: const Text('Valitse valmis laite'),
+                    items: _presetit.map((preset) {
+                      return DropdownMenuItem<String>(
+                        value: preset.nimi,
+                        child: Text(
+                          '${preset.nimi} (${preset.tehoW.toInt()} W)',
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      );
+                    }).toList(),
+                    onChanged: (nimi) {
+                      if (nimi == null) return;
+
+                      final preset = _presetit.firstWhere(
+                        (p) => p.nimi == nimi,
+                      );
+
+                      _valitsePreset(preset);
+                    },
+                  ),
+                ),
+                const SizedBox(width: 8),
+                IconButton.filledTonal(
+                  tooltip: 'Lisää uusi laite omilla tiedoilla',
+                  onPressed: _lisaaUusiLaite,
+                  icon: const Icon(Icons.add),
+                ),
+              ],
             ),
             const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: _presetit.map((preset) {
-                final valittu = _valittuLaite == preset.nimi;
-
-                return ChoiceChip(
-                  label: Text(
-                    '${preset.nimi} (${preset.tehoW.toInt()} W)',
-                  ),
-                  selected: valittu,
-                  onSelected: (_) => _valitsePreset(preset),
-                );
-              }).toList(),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: _lisaaUusiLaite,
+                icon: const Icon(Icons.add_circle_outline),
+                label: const Text('Lisää uusi laite omilla tiedoilla'),
+              ),
             ),
             const SizedBox(height: 18),
+
             Text('Teho: ${_tehoW.toStringAsFixed(0)} W'),
             const SizedBox(height: 8),
             Row(
@@ -946,12 +972,7 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
               value: _hintaSntPerKwh.clamp(0.0, 50.0),
               onChanged: (val) => _asetaHinta(val),
             ),
-            const SizedBox(height: 12),
-            FilledButton.icon(
-              onPressed: _tallennaLaiteListaan,
-              icon: const Icon(Icons.add),
-              label: const Text('Tallenna laite listaan'),
-            ),
+
             const SizedBox(height: 24),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -990,7 +1011,7 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
                     children: [
                       const Text(
                         'Ei tallennettuja laitteita. Lisää laite yllä '
-                        'olevalla napilla tai palauta oletuslaitteet.',
+                        'olevalla painikkeella tai palauta oletuslaitteet.',
                       ),
                       const SizedBox(height: 12),
                       OutlinedButton.icon(
