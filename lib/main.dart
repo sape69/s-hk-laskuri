@@ -106,6 +106,9 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
     ),
   ];
 
+  late final TextEditingController _tehoController;
+  late final TextEditingController _hintaController;
+
   List<TallennettuLaite> _tallennetutLaitteet = [];
   bool _ladataan = true;
 
@@ -119,7 +122,82 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
   @override
   void initState() {
     super.initState();
+    _tehoController = TextEditingController(text: _tehoW.toStringAsFixed(0));
+    _hintaController =
+        TextEditingController(text: _hintaSntPerKwh.toStringAsFixed(2));
     _lataaLaitteet();
+  }
+
+  @override
+  void dispose() {
+    _tehoController.dispose();
+    _hintaController.dispose();
+    super.dispose();
+  }
+
+  void _synkronoiTehoKentta(double uusiTeho) {
+    final teksti = uusiTeho.toStringAsFixed(0);
+    if (_tehoController.text != teksti) {
+      _tehoController.value = TextEditingValue(
+        text: teksti,
+        selection: TextSelection.collapsed(offset: teksti.length),
+      );
+    }
+  }
+
+  void _synkronoiHintaKentta(double uusiHinta) {
+    final teksti = uusiHinta.toStringAsFixed(2);
+    if (_hintaController.text != teksti) {
+      _hintaController.value = TextEditingValue(
+        text: teksti,
+        selection: TextSelection.collapsed(offset: teksti.length),
+      );
+    }
+  }
+
+  void _asetaTeho(double arvo, {bool merkitseOmaksi = true}) {
+    final rajattu = arvo.clamp(1.0, 50000.0);
+    setState(() {
+      _tehoW = rajattu;
+      if (merkitseOmaksi &&
+          _valittuLaite != 'Oma laite' &&
+          !_presetit.any((p) => p.nimi == _valittuLaite && p.tehoW == rajattu)) {
+        _valittuLaite = 'Oma laite';
+      }
+    });
+    _synkronoiTehoKentta(rajattu);
+  }
+
+  void _asetaHinta(double arvo) {
+    final rajattu = arvo.clamp(0.0, 200.0);
+    setState(() {
+      _hintaSntPerKwh = rajattu;
+    });
+    _synkronoiHintaKentta(rajattu);
+  }
+
+  void _kasitteleTehoSyote(String syote) {
+    final siisti = syote.replaceAll(',', '.').trim();
+    final parsed = double.tryParse(siisti);
+    if (parsed == null) return;
+    final rajattu = parsed.clamp(1.0, 50000.0);
+    setState(() {
+      _tehoW = rajattu;
+      if (_valittuLaite != 'Oma laite' &&
+          !_presetit.any((p) => p.nimi == _valittuLaite && p.tehoW == rajattu)) {
+        _valittuLaite = 'Oma laite';
+      }
+    });
+  }
+
+  void _kasitteleHintaSyote(String syote) {
+    final siisti = syote.replaceAll(',', '.').trim();
+    final parsed = double.tryParse(siisti);
+    if (parsed == null) return;
+    final rajattu = parsed.clamp(0.0, 200.0);
+    setState(() {
+      _hintaSntPerKwh = rajattu;
+    });
   }
 
   Future<void> _lataaLaitteet() async {
@@ -205,7 +283,7 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
     final buffer = StringBuffer()
       ..writeln('Sähkölaitelaskuri – yhteenveto ($_aikavaliTeksti):')
       ..writeln(
-        '• Tämä laskelma ($_valittuLaite, ${_tehoW.toStringAsFixed(0)} W, ${_tunnitPaivassa.toStringAsFixed(1)} h/pv): '
+        '• Tämä laskelma ($_valittuLaite, ${_tehoW.toStringAsFixed(0)} W, ${_tunnitPaivassa.toStringAsFixed(1)} h/pv, ${_hintaSntPerKwh.toStringAsFixed(2)} snt/kWh): '
         '${_nykyinenKulutusKwh.toStringAsFixed(2)} kWh / ${_nykyinenKustannusEuroa.toStringAsFixed(2)} €',
       )
       ..writeln(
@@ -233,6 +311,7 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
       _tehoW = preset.tehoW;
       _tunnitPaivassa = preset.tunnitPaivassa;
     });
+    _synkronoiTehoKentta(preset.tehoW);
   }
 
   Future<String?> _kysyLaitteenNimi() async {
@@ -402,18 +481,41 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
             ),
             const SizedBox(height: 18),
             Text('Teho: ${_tehoW.toStringAsFixed(0)} W'),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                IconButton.filledTonal(
+                  onPressed: () => _asetaTeho(_tehoW - 50),
+                  icon: const Icon(Icons.remove),
+                  tooltip: '-50 W',
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: TextField(
+                    controller: _tehoController,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: 'Teho (W)',
+                      isDense: true,
+                      border: OutlineInputBorder(),
+                    ),
+                    onChanged: _kasitteleTehoSyote,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                IconButton.filledTonal(
+                  onPressed: () => _asetaTeho(_tehoW + 50),
+                  icon: const Icon(Icons.add),
+                  tooltip: '+50 W',
+                ),
+              ],
+            ),
             Slider(
               min: 5,
               max: 8000,
               divisions: 1599,
               value: _tehoW.clamp(5, 8000),
-              onChanged: (val) => setState(() {
-                _tehoW = val;
-                if (_valittuLaite != 'Oma laite' &&
-                    !_presetit.any((p) => p.nimi == _valittuLaite && p.tehoW == val)) {
-                  _valittuLaite = 'Oma laite';
-                }
-              }),
+              onChanged: (val) => _asetaTeho(val),
             ),
             Text('Käyttöaika: ${_tunnitPaivassa.toStringAsFixed(1)} h / päivä'),
             Slider(
@@ -423,13 +525,43 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
               value: _tunnitPaivassa.clamp(0.1, 24.0),
               onChanged: (val) => setState(() => _tunnitPaivassa = val),
             ),
-            Text('Sähkön hinta: ${_hintaSntPerKwh.toStringAsFixed(1)} snt / kWh'),
+            Text('Sähkön hinta: ${_hintaSntPerKwh.toStringAsFixed(2)} snt / kWh'),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                IconButton.filledTonal(
+                  onPressed: () => _asetaHinta(_hintaSntPerKwh - 0.5),
+                  icon: const Icon(Icons.remove),
+                  tooltip: '-0,5 snt/kWh',
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: TextField(
+                    controller: _hintaController,
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                    decoration: const InputDecoration(
+                      labelText: 'Hinta (snt/kWh)',
+                      isDense: true,
+                      border: OutlineInputBorder(),
+                    ),
+                    onChanged: _kasitteleHintaSyote,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                IconButton.filledTonal(
+                  onPressed: () => _asetaHinta(_hintaSntPerKwh + 0.5),
+                  icon: const Icon(Icons.add),
+                  tooltip: '+0,5 snt/kWh',
+                ),
+              ],
+            ),
             Slider(
               min: 0.0,
               max: 50.0,
               divisions: 500,
               value: _hintaSntPerKwh.clamp(0.0, 50.0),
-              onChanged: (val) => setState(() => _hintaSntPerKwh = val),
+              onChanged: (val) => _asetaHinta(val),
             ),
             const SizedBox(height: 12),
             FilledButton.icon(
@@ -454,7 +586,9 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
               const Card(
                 child: Padding(
                   padding: EdgeInsets.all(16),
-                  child: Text('Ei tallennettuja laitteita. Lisää laite yllä olevalla napilla.'),
+                  child: Text(
+                    'Ei tallennettuja laitteita. Lisää laite yllä olevalla napilla.',
+                  ),
                 ),
               )
             else
@@ -469,7 +603,7 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
                       style: const TextStyle(fontWeight: FontWeight.w600),
                     ),
                     subtitle: Text(
-                      '${laite.tunnitPaivassa.toStringAsFixed(1)} h/pv • ${laite.hintaSntPerKwh.toStringAsFixed(1)} snt/kWh • ${kulutus.toStringAsFixed(2)} kWh',
+                      '${laite.tunnitPaivassa.toStringAsFixed(1)} h/pv • ${laite.hintaSntPerKwh.toStringAsFixed(2)} snt/kWh • ${kulutus.toStringAsFixed(2)} kWh',
                     ),
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
