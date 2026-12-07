@@ -208,13 +208,62 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
     });
   }
 
+  Future<String?> _kysyLaitteenNimi() async {
+    final controller = TextEditingController(text: _valittuLaite);
+    final tulos = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('Nimeä laite'),
+          content: TextField(
+            controller: controller,
+            autofocus: true,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: const InputDecoration(
+              labelText: 'Laitteen nimi',
+              hintText: 'esim. Lattialämmitys',
+              border: OutlineInputBorder(),
+            ),
+            onSubmitted: (value) {
+              final siisti = value.trim();
+              Navigator.of(dialogContext).pop(
+                siisti.isEmpty ? 'Oma laite' : siisti,
+              );
+            },
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(null),
+              child: const Text('Peruuta'),
+            ),
+            FilledButton(
+              onPressed: () {
+                final siisti = controller.text.trim();
+                Navigator.of(dialogContext).pop(
+                  siisti.isEmpty ? 'Oma laite' : siisti,
+                );
+              },
+              child: const Text('Tallenna'),
+            ),
+          ],
+        );
+      },
+    );
+    controller.dispose();
+    return tulos;
+  }
+
   Future<void> _tallennaLaiteListaan() async {
+    final nimi = await _kysyLaitteenNimi();
+    if (nimi == null || !mounted) return;
+
     setState(() {
       _laskuriId += 1;
+      _valittuLaite = nimi;
       _tallennetutLaitteet.add(
         TallennettuLaite(
           id: 'laite-${DateTime.now().millisecondsSinceEpoch}-$_laskuriId',
-          nimi: _valittuLaite,
+          nimi: nimi,
           tehoW: _tehoW,
           tunnitPaivassa: _tunnitPaivassa,
           hintaSntPerKwh: _hintaSntPerKwh,
@@ -227,7 +276,7 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('$_valittuLaite tallennettu pysyvästi.'),
+        content: Text('$nimi tallennettu pysyvästi.'),
         duration: const Duration(seconds: 2),
       ),
     );
@@ -327,7 +376,10 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
               value: _tehoW.clamp(5, 8000),
               onChanged: (val) => setState(() {
                 _tehoW = val;
-                _valittuLaite = 'Oma laite';
+                if (_valittuLaite != 'Oma laite' &&
+                    !_presetit.any((p) => p.nimi == _valittuLaite && p.tehoW == val)) {
+                  _valittuLaite = 'Oma laite';
+                }
               }),
             ),
             Text('Käyttöaika: ${_tunnitPaivassa.toStringAsFixed(1)} h / päivä'),
