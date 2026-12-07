@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../data/laite_presetit.dart';
 import '../models/tallennettu_laite.dart';
 import '../services/laite_varasto.dart';
 import '../services/porssisahko_palvelu.dart';
@@ -29,14 +30,6 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
   PorssisahkoPaiva? _huomisenHinnat;
   bool _ladataanPorssihintoja = false;
   String? _porssihintaVirhe;
-
-  final List<LaitePreset> _presetit = const [
-    LaitePreset('Sauna', 6000, 1.5),
-    LaitePreset('Uuni', 2000, 1.0),
-    LaitePreset('ILP', 900, 8.0),
-    LaitePreset('Pelikone', 450, 3.0),
-    LaitePreset('Jääkaappi', 120, 24.0),
-  ];
 
   late final TextEditingController _tehoController;
   late final TextEditingController _hintaController;
@@ -208,7 +201,7 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
 
       if (merkitseOmaksi &&
           _valittuLaite != 'Oma laite' &&
-          !_presetit.any(
+          !oletusPresetit.any(
             (p) => p.nimi == _valittuLaite && p.tehoW == rajattu,
           )) {
         _valittuLaite = 'Oma laite';
@@ -238,7 +231,7 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
       _tehoW = rajattu;
 
       if (_valittuLaite != 'Oma laite' &&
-          !_presetit.any(
+          !oletusPresetit.any(
             (p) => p.nimi == _valittuLaite && p.tehoW == rajattu,
           )) {
         _valittuLaite = 'Oma laite';
@@ -503,7 +496,7 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
             const SizedBox(height: 18),
 
             Laitevalitsin(
-              presetit: _presetit,
+              presetit: oletusPresetit,
               valittuLaite: _valittuLaite,
               onValitse: _valitsePreset,
               onLisaaUusi: _lisaaUusiLaite,
