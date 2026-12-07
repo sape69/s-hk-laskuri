@@ -1,12 +1,7 @@
 
-import 'dart:async';
-
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
-
 import 'models/tallennettu_laite.dart';
 import 'services/laite_varasto.dart';
-import 'services/porssisahko_palvelu.dart';
 import 'widgets/laite_muokkaus_dialogi.dart';
 import 'widgets/tulos_kortti.dart';
 
@@ -39,14 +34,6 @@ class LaskuriSivu extends StatefulWidget {
 
 class _LaskuriSivuState extends State<LaskuriSivu> {
   final LaiteVarasto _varasto = LaiteVarasto();
-  final PorssisahkoPalvelu _porssiPalvelu = PorssisahkoPalvelu();
-
-  Timer? _automaattinenPaivitysAjastin;
-  DateTime? _viimeisinAutomaattinenYritys;
-
-  PorssisahkoPaiva? _huomisenHinnat;
-  bool _ladataanPorssihintoja = false;
-  String? _porssihintaVirhe;
 
   final List<LaitePreset> _presetit = const [
     LaitePreset('Sauna', 6000, 1.5),
@@ -72,437 +59,22 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
   @override
   void initState() {
     super.initState();
-
-    _tehoController = TextEditingController(
-      text: _tehoW.toStringAsFixed(0),
-    );
-
-    _hintaController = TextEditingController(
-      text: _hintaSntPerKwh.toStringAsFixed(2),
-    );
-
+    _tehoController = TextEditingController(text: _tehoW.toStringAsFixed(0));
+    _hintaController =
+        TextEditingController(text: _hintaSntPerKwh.toStringAsFixed(2));
     _alustaLaitteet();
-
-    // Haetaan huomisen hinnat heti sovelluksen käynnistyessä.
-    _haeHuomisenHinnat();
-
-    // Julkaisuaikana tarkistetaan hinnat puolen tunnin välein.
-    // Muina aikoina ylimääräisiä verkkopyyntöjä ei tehdä.
-    _automaattinenPaivitysAjastin = Timer.periodic(
-      const Duration(minutes: 30),
-      (_) => _tarkistaAutomaattinenPaivitys(),
-    );
   }
 
   @override
   void dispose() {
-    _automaattinenPaivitysAjastin?.cancel();
-    _porssiPalvelu.dispose();
     _tehoController.dispose();
     _hintaController.dispose();
     super.dispose();
   }
 
-  Future<void> _haeHuomisenHinnat({
-    bool ohitaValimuisti = false,
-  }) async {
-    if (_ladataanPorssihintoja) return;
-
-    setState(() {
-      _ladataanPorssihintoja = true;
-      _porssihintaVirhe = null;
-    });
-
-    try {
-      final paiva = await _porssiPalvelu.haeHuomisenHinnat(
-        ohitaValimuisti: ohitaValimuisti,
-      );
-
-      if (!mounted) return;
-
-      setState(() {
-        _huomisenHinnat = paiva;
-        _ladataanPorssihintoja = false;
-
-        if (paiva == null) {
-          _porssihintaVirhe =
-              'Huomisen hinnat eivät ole vielä julkaistu. '
-              'Ne ilmestyvät yleensä iltapäivällä.';
-        } else {
-          _porssihintaVirhe = null;
-        }
-      });
-    } catch (e) {
-      if (!mounted) return;
-
-      setState(() {
-        _ladataanPorssihintoja = false;
-        _porssihintaVirhe =
-            'Hintojen hakeminen epäonnistui. Tarkista internetyhteys '
-            'tai yritä myöhemmin uudelleen.';
-      });
-    }
-  }
-
-  void _tarkistaAutomaattinenPaivitys() {
-    if (!mounted || _huomisenHinnat != null) return;
-    if (_ladataanPorssihintoja) return;
-
-    final nyt = DateTime.now();
-    final minuutit = nyt.hour * 60 + nyt.minute;
-
-    // Tarkistetaan julkaisuaikana klo 13.30–16.00.
-    if (minuutit < 13 * 60 + 30 || minuutit > 16 * 60) {
-      return;
-    }
-
-    if (_viimeisinAutomaattinenYritys != null &&
-        nyt.difference(_viimeisinAutomaattinenYritys!) <
-            const Duration(minutes: 29)) {
-      return;
-    }
-
-    _viimeisinAutomaattinenYritys = nyt;
-
-    _haeHuomisenHinnat(
-      ohitaValimuisti: true,
-    );
-  }
-
-  String _muotoileHinta(double hinta) {
-    return '${hinta.toStringAsFixed(2).replaceAll('.', ',')} snt/kWh';
-  }
-
-  String _muotoileAika(DateTime aika) {
-    final paikallinen = aika.toLocal();
-    final tunnit = paikallinen.hour.toString().padLeft(2, '0');
-    final minuutit = paikallinen.minute.toString().padLeft(2, '0');
-
-    return '$tunnit:$minuutit';
-  }
-
-  String _muotoilePaivamaara(String paivamaara) {
-    try {
-      final pvm = DateTime.parse(paivamaara);
-      final paiva = pvm.day.toString().padLeft(2, '0');
-      final kuukausi = pvm.month.toString().padLeft(2, '0');
-
-      return '$paiva.$kuukausi.${pvm.year}';
-    } catch (_) {
-      return paivamaara;
-    }
-  }
-
-  Future<void> _avaaHintalahde(String url) async {
-    final uri = Uri.tryParse(url);
-
-    if (uri == null) return;
-
-    try {
-      final avattu = await launchUrl(
-        uri,
-        mode: LaunchMode.externalApplication,
-      );
-
-      if (!avattu && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Hintalähteen avaaminen epäonnistui.'),
-          ),
-        );
-      }
-    } catch (_) {
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Hintalähteen avaaminen epäonnistui.'),
-        ),
-      );
-    }
-  }
-
-  Widget _rakennaHintatieto(
-    String otsikko,
-    String arvo,
-    IconData kuvake, {
-    Color? vari,
-  }) {
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(
-              kuvake,
-              color: vari ?? Theme.of(context).colorScheme.primary,
-              size: 21,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              otsikko,
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-            const SizedBox(height: 4),
-            Text(
-              arvo,
-              style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _rakennaPorssisahkoKortti() {
-    final paiva = _huomisenHinnat;
-
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Icon(
-                  Icons.bolt,
-                  color: Theme.of(context).colorScheme.primary,
-                  size: 28,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Huomisen pörssisähkö',
-                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.bold,
-                            ),
-                      ),
-                      if (paiva != null)
-                        Text(
-                          _muotoilePaivamaara(paiva.paivamaara),
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                    ],
-                  ),
-                ),
-                IconButton(
-                  onPressed: _ladataanPorssihintoja
-                      ? null
-                      : () => _haeHuomisenHinnat(
-                            ohitaValimuisti: true,
-                          ),
-                  tooltip: 'Päivitä hinnat',
-                  icon: const Icon(Icons.refresh),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-
-            if (_ladataanPorssihintoja && paiva == null)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 20),
-                child: Center(
-                  child: CircularProgressIndicator(),
-                ),
-              )
-            else if (paiva == null)
-              Column(
-                children: [
-                  const Icon(
-                    Icons.schedule,
-                    size: 38,
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    _porssihintaVirhe ??
-                        'Huomisen hintoja odotetaan.',
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 12),
-                  OutlinedButton.icon(
-                    onPressed: _ladataanPorssihintoja
-                        ? null
-                        : () => _haeHuomisenHinnat(
-                              ohitaValimuisti: true,
-                            ),
-                    icon: const Icon(Icons.refresh),
-                    label: const Text('Hae hinnat uudelleen'),
-                  ),
-                ],
-              )
-            else ...[
-              Row(
-                children: [
-                  _rakennaHintatieto(
-                    'Keskihinta',
-                    _muotoileHinta(paiva.keskihintaSntKwh),
-                    Icons.show_chart,
-                  ),
-                  const SizedBox(width: 8),
-                  _rakennaHintatieto(
-                    'Halvin vartti',
-                    paiva.halvin == null
-                        ? '–'
-                        : _muotoileHinta(
-                            paiva.halvin!.hintaSntKwh,
-                          ),
-                    Icons.trending_down,
-                    vari: Colors.green,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  _rakennaHintatieto(
-                    'Kallein vartti',
-                    paiva.kallein == null
-                        ? '–'
-                        : _muotoileHinta(
-                            paiva.kallein!.hintaSntKwh,
-                          ),
-                    Icons.trending_up,
-                    vari: Colors.red,
-                  ),
-                  const SizedBox(width: 8),
-                  _rakennaHintatieto(
-                    'Hintajaksoja',
-                    '${paiva.hinnat.length}',
-                    Icons.access_time,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 18),
-              Text(
-                'Huomisen halvimmat vartit',
-                style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
-              ),
-              const SizedBox(height: 6),
-              ...(() {
-                final halvimmat = [...paiva.hinnat]
-                  ..sort(
-                    (a, b) => a.hintaSntKwh.compareTo(b.hintaSntKwh),
-                  );
-
-                return halvimmat.take(4).map((hinta) {
-                  return ListTile(
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                    leading: const Icon(
-                      Icons.check_circle_outline,
-                      color: Colors.green,
-                    ),
-                    title: Text(
-                      '${_muotoileAika(hinta.alkaa)}–'
-                      '${_muotoileAika(hinta.paattyy)}',
-                    ),
-                    trailing: Text(
-                      _muotoileHinta(hinta.hintaSntKwh),
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  );
-                }).toList();
-              })(),
-              const Divider(height: 24),
-              Theme(
-                data: Theme.of(context).copyWith(
-                  dividerColor: Colors.transparent,
-                ),
-                child: ExpansionTile(
-                  tilePadding: EdgeInsets.zero,
-                  childrenPadding: EdgeInsets.zero,
-                  title: const Text(
-                    'Näytä kaikki huomisen hinnat',
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  subtitle: Text(
-                    '${paiva.hinnat.length} hintajaksoa, 15 minuutin välein',
-                  ),
-                  children: [
-                    ...paiva.hinnat.map((hinta) {
-                      final onHalpa = paiva.halvin != null &&
-                          hinta.hintaSntKwh ==
-                              paiva.halvin!.hintaSntKwh;
-
-                      return ListTile(
-                        dense: true,
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 4,
-                        ),
-                        leading: Icon(
-                          onHalpa
-                              ? Icons.star
-                              : Icons.access_time,
-                          color: onHalpa ? Colors.green : null,
-                          size: 20,
-                        ),
-                        title: Text(
-                          '${_muotoileAika(hinta.alkaa)}–'
-                          '${_muotoileAika(hinta.paattyy)}',
-                        ),
-                        trailing: Text(
-                          _muotoileHinta(hinta.hintaSntKwh),
-                          style: TextStyle(
-                            fontWeight: FontWeight.w600,
-                            color: onHalpa ? Colors.green : null,
-                          ),
-                        ),
-                      );
-                    }),
-                  ],
-                ),
-              ),
-              if (_ladataanPorssihintoja)
-                const Padding(
-                  padding: EdgeInsets.only(top: 8),
-                  child: LinearProgressIndicator(),
-                ),
-            ],
-
-            const Divider(height: 24),
-            Center(
-              child: TextButton.icon(
-                onPressed: () => _avaaHintalahde(
-                  paiva?.lahdeUrl ?? 'https://spotwatts.com/fi/fi',
-                ),
-                icon: const Icon(Icons.open_in_new, size: 16),
-                label: const Text('Prices: Spotwatts'),
-              ),
-            ),
-            const Text(
-              'Pörssihinta sisältää ALV:n. Siirto, sähkövero ja '
-              'sähköyhtiön marginaali eivät sisälly hintaan.',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 11),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   Future<void> _alustaLaitteet() async {
     final laitteet = await _varasto.lataaLaitteet();
     if (!mounted) return;
-
     setState(() {
       _tallennetutLaitteet = laitteet;
       _ladataan = false;
@@ -516,7 +88,6 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
 
   void _synkronoiTehoKentta(double uusiTeho) {
     final teksti = uusiTeho.toStringAsFixed(0);
-
     if (_tehoController.text != teksti) {
       _tehoController.value = TextEditingValue(
         text: teksti,
@@ -527,7 +98,6 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
 
   void _synkronoiHintaKentta(double uusiHinta) {
     final teksti = uusiHinta.toStringAsFixed(2);
-
     if (_hintaController.text != teksti) {
       _hintaController.value = TextEditingValue(
         text: teksti,
@@ -538,45 +108,33 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
 
   void _asetaTeho(double arvo, {bool merkitseOmaksi = true}) {
     final rajattu = arvo.clamp(1.0, 50000.0);
-
     setState(() {
       _tehoW = rajattu;
-
       if (merkitseOmaksi &&
           _valittuLaite != 'Oma laite' &&
-          !_presetit.any(
-            (p) => p.nimi == _valittuLaite && p.tehoW == rajattu,
-          )) {
+          !_presetit.any((p) => p.nimi == _valittuLaite && p.tehoW == rajattu)) {
         _valittuLaite = 'Oma laite';
       }
     });
-
     _synkronoiTehoKentta(rajattu);
   }
 
   void _asetaHinta(double arvo) {
     final rajattu = arvo.clamp(0.0, 200.0);
-
     setState(() {
       _hintaSntPerKwh = rajattu;
     });
-
     _synkronoiHintaKentta(rajattu);
   }
 
   void _kasitteleTehoSyote(String syote) {
     final parsed = _parseNumero(syote);
     if (parsed == null) return;
-
     final rajattu = parsed.clamp(1.0, 50000.0);
-
     setState(() {
       _tehoW = rajattu;
-
       if (_valittuLaite != 'Oma laite' &&
-          !_presetit.any(
-            (p) => p.nimi == _valittuLaite && p.tehoW == rajattu,
-          )) {
+          !_presetit.any((p) => p.nimi == _valittuLaite && p.tehoW == rajattu)) {
         _valittuLaite = 'Oma laite';
       }
     });
@@ -585,9 +143,7 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
   void _kasitteleHintaSyote(String syote) {
     final parsed = _parseNumero(syote);
     if (parsed == null) return;
-
     final rajattu = parsed.clamp(0.0, 200.0);
-
     setState(() {
       _hintaSntPerKwh = rajattu;
     });
@@ -637,7 +193,6 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
       _tehoW = preset.tehoW;
       _tunnitPaivassa = preset.tunnitPaivassa;
     });
-
     _synkronoiTehoKentta(preset.tehoW);
   }
 
@@ -646,13 +201,11 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
       context,
       oletusNimi: _valittuLaite,
     );
-
     if (nimi == null || !mounted) return;
 
     setState(() {
       _laskuriId += 1;
       _valittuLaite = nimi;
-
       _tallennetutLaitteet.add(
         TallennettuLaite(
           id: 'laite-${DateTime.now().millisecondsSinceEpoch}-$_laskuriId',
@@ -667,7 +220,6 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
     await _varasto.tallennaLaitteet(_tallennetutLaitteet);
 
     if (!mounted) return;
-
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text('$nimi tallennettu pysyvästi.'),
@@ -681,14 +233,10 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
       context,
       laite: laite,
     );
-
     if (paivitetty == null || !mounted) return;
 
     setState(() {
-      final index = _tallennetutLaitteet.indexWhere(
-        (item) => item.id == laite.id,
-      );
-
+      final index = _tallennetutLaitteet.indexWhere((item) => item.id == laite.id);
       if (index != -1) {
         _tallennetutLaitteet[index] = paivitetty;
       }
@@ -697,7 +245,6 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
     await _varasto.tallennaLaitteet(_tallennetutLaitteet);
 
     if (!mounted) return;
-
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text('${paivitetty.nimi} päivitetty.'),
@@ -715,8 +262,7 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
         return AlertDialog(
           title: const Text('Tyhjennä lista'),
           content: Text(
-            'Poistetaanko varmasti kaikki '
-            '${_tallennetutLaitteet.length} tallennettua laitetta?',
+            'Poistetaanko varmasti kaikki ${_tallennetutLaitteet.length} tallennettua laitetta?',
           ),
           actions: [
             TextButton(
@@ -741,7 +287,6 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
     await _varasto.tallennaLaitteet(_tallennetutLaitteet);
 
     if (!mounted) return;
-
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         content: Text('Tallennetut laitteet tyhjennetty.'),
@@ -751,10 +296,7 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
   }
 
   Future<void> _palautaOletuslaitteet() async {
-    final palautetut = List<TallennettuLaite>.from(
-      LaiteVarasto.oletusLaitteet,
-    );
-
+    final palautetut = List<TallennettuLaite>.from(LaiteVarasto.oletusLaitteet);
     setState(() {
       _tallennetutLaitteet = palautetut;
     });
@@ -762,7 +304,6 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
     await _varasto.tallennaLaitteet(_tallennetutLaitteet);
 
     if (!mounted) return;
-
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         content: Text('Oletuslaitteet palautettu.'),
@@ -773,11 +314,8 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
 
   Future<void> _poistaLaite(String id) async {
     setState(() {
-      _tallennetutLaitteet.removeWhere(
-        (laite) => laite.id == id,
-      );
+      _tallennetutLaitteet.removeWhere((laite) => laite.id == id);
     });
-
     await _varasto.tallennaLaitteet(_tallennetutLaitteet);
   }
 
@@ -806,25 +344,11 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
               yhteisKustannusEuroa: _yhteisKustannusEuroa,
             ),
             const SizedBox(height: 16),
-
-            // Uusi pörssisähkön hintanäkymä.
-            _rakennaPorssisahkoKortti(),
-
-            const SizedBox(height: 16),
             SegmentedButton<Aikavali>(
               segments: const [
-                ButtonSegment(
-                  value: Aikavali.paiva,
-                  label: Text('Päivä'),
-                ),
-                ButtonSegment(
-                  value: Aikavali.kuukausi,
-                  label: Text('Kuukausi'),
-                ),
-                ButtonSegment(
-                  value: Aikavali.vuosi,
-                  label: Text('Vuosi'),
-                ),
+                ButtonSegment(value: Aikavali.paiva, label: Text('Päivä')),
+                ButtonSegment(value: Aikavali.kuukausi, label: Text('Kuukausi')),
+                ButtonSegment(value: Aikavali.vuosi, label: Text('Vuosi')),
               ],
               selected: {_aikavali},
               onSelectionChanged: (set) {
@@ -832,21 +356,15 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
               },
             ),
             const SizedBox(height: 18),
-            const Text(
-              'Pikavalinnat:',
-              style: TextStyle(fontWeight: FontWeight.bold),
-            ),
+            const Text('Pikavalinnat:', style: TextStyle(fontWeight: FontWeight.bold)),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
               runSpacing: 8,
               children: _presetit.map((preset) {
                 final valittu = _valittuLaite == preset.nimi;
-
                 return ChoiceChip(
-                  label: Text(
-                    '${preset.nimi} (${preset.tehoW.toInt()} W)',
-                  ),
+                  label: Text('${preset.nimi} (${preset.tehoW.toInt()} W)'),
                   selected: valittu,
                   onSelected: (_) => _valitsePreset(preset),
                 );
@@ -890,23 +408,15 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
               value: _tehoW.clamp(5, 8000),
               onChanged: (val) => _asetaTeho(val),
             ),
-            Text(
-              'Käyttöaika: '
-              '${_tunnitPaivassa.toStringAsFixed(1)} h / päivä',
-            ),
+            Text('Käyttöaika: ${_tunnitPaivassa.toStringAsFixed(1)} h / päivä'),
             Slider(
               min: 0.1,
               max: 24.0,
               divisions: 239,
               value: _tunnitPaivassa.clamp(0.1, 24.0),
-              onChanged: (val) {
-                setState(() => _tunnitPaivassa = val);
-              },
+              onChanged: (val) => setState(() => _tunnitPaivassa = val),
             ),
-            Text(
-              'Sähkön hinta: '
-              '${_hintaSntPerKwh.toStringAsFixed(2)} snt / kWh',
-            ),
+            Text('Sähkön hinta: ${_hintaSntPerKwh.toStringAsFixed(2)} snt / kWh'),
             const SizedBox(height: 8),
             Row(
               children: [
@@ -920,9 +430,7 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
                   child: TextField(
                     controller: _hintaController,
                     keyboardType:
-                        const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
+                        const TextInputType.numberWithOptions(decimal: true),
                     decoration: const InputDecoration(
                       labelText: 'Hinta (snt/kWh)',
                       isDense: true,
@@ -965,10 +473,7 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
                 if (_tallennetutLaitteet.isNotEmpty)
                   TextButton.icon(
                     onPressed: _tyhjennaListaVarmistuksella,
-                    icon: const Icon(
-                      Icons.delete_sweep_outlined,
-                      size: 18,
-                    ),
+                    icon: const Icon(Icons.delete_sweep_outlined, size: 18),
                     label: const Text('Tyhjennä lista'),
                   ),
               ],
@@ -977,9 +482,7 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
             if (_ladataan)
               const Padding(
                 padding: EdgeInsets.all(16),
-                child: Center(
-                  child: CircularProgressIndicator(),
-                ),
+                child: Center(child: CircularProgressIndicator()),
               )
             else if (_tallennetutLaitteet.isEmpty)
               Card(
@@ -989,8 +492,7 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       const Text(
-                        'Ei tallennettuja laitteita. Lisää laite yllä '
-                        'olevalla napilla tai palauta oletuslaitteet.',
+                        'Ei tallennettuja laitteita. Lisää laite yllä olevalla napilla tai palauta oletuslaitteet.',
                       ),
                       const SizedBox(height: 12),
                       OutlinedButton.icon(
@@ -1006,30 +508,22 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
               ..._tallennetutLaitteet.map((laite) {
                 final kulutus = laite.kulutusKwh(_kerroin);
                 final hinta = laite.kustannusEuroa(_kerroin);
-
                 return Card(
                   margin: const EdgeInsets.only(bottom: 8),
                   child: ListTile(
                     title: Text(
-                      '${laite.nimi} '
-                      '(${laite.tehoW.toStringAsFixed(0)} W)',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w600,
-                      ),
+                      '${laite.nimi} (${laite.tehoW.toStringAsFixed(0)} W)',
+                      style: const TextStyle(fontWeight: FontWeight.w600),
                     ),
                     subtitle: Text(
-                      '${laite.tunnitPaivassa.toStringAsFixed(1)} h/pv '
-                      '• ${laite.hintaSntPerKwh.toStringAsFixed(2)} snt/kWh '
-                      '• ${kulutus.toStringAsFixed(2)} kWh',
+                      '${laite.tunnitPaivassa.toStringAsFixed(1)} h/pv • ${laite.hintaSntPerKwh.toStringAsFixed(2)} snt/kWh • ${kulutus.toStringAsFixed(2)} kWh',
                     ),
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
                           '${hinta.toStringAsFixed(2)} €',
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                          ),
+                          style: const TextStyle(fontWeight: FontWeight.bold),
                         ),
                         IconButton(
                           icon: const Icon(Icons.edit_outlined),
