@@ -7,6 +7,7 @@ import '../models/tallennettu_laite.dart';
 import '../services/laite_varasto.dart';
 import '../services/porssisahko_palvelu.dart';
 import '../services/hinnan_paivitys_palvelu.dart';
+import '../services/laskenta_palvelu.dart';
 import '../widgets/laite_muokkaus_dialogi.dart';
 import '../widgets/tulos_kortti.dart';
 import '../widgets/porssisahko_kortti.dart';
@@ -56,7 +57,6 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
     );
 
     _alustaLaitteet();
-
     _haeHuomisenHinnat();
 
     _hinnanPaivitysPalvelu = HinnanPaivitysPalvelu(
@@ -158,6 +158,7 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
 
   Future<void> _alustaLaitteet() async {
     final laitteet = await _varasto.lataaLaitteet();
+
     if (!mounted) return;
 
     setState(() {
@@ -272,21 +273,34 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
     }
   }
 
-  double get _nykyinenKulutusKwh =>
-      (_tehoW / 1000.0) * _tunnitPaivassa * _kerroin;
+  double get _nykyinenKulutusKwh {
+    return LaskentaPalvelu.laskeKulutusKwh(
+      tehoW: _tehoW,
+      tunnitPaivassa: _tunnitPaivassa,
+      kerroin: _kerroin,
+    );
+  }
 
-  double get _nykyinenKustannusEuroa =>
-      _nykyinenKulutusKwh * (_hintaSntPerKwh / 100.0);
+  double get _nykyinenKustannusEuroa {
+    return LaskentaPalvelu.laskeKustannusEuroa(
+      kulutusKwh: _nykyinenKulutusKwh,
+      hintaSntPerKwh: _hintaSntPerKwh,
+    );
+  }
 
-  double get _yhteisKulutusKwh => _tallennetutLaitteet.fold(
-        0.0,
-        (summa, laite) => summa + laite.kulutusKwh(_kerroin),
-      );
+  double get _yhteisKulutusKwh {
+    return LaskentaPalvelu.laskeYhteisKulutus(
+      _tallennetutLaitteet,
+      _kerroin,
+    );
+  }
 
-  double get _yhteisKustannusEuroa => _tallennetutLaitteet.fold(
-        0.0,
-        (summa, laite) => summa + laite.kustannusEuroa(_kerroin),
-      );
+  double get _yhteisKustannusEuroa {
+    return LaskentaPalvelu.laskeYhteisKustannus(
+      _tallennetutLaitteet,
+      _kerroin,
+    );
+  }
 
   void _valitsePreset(LaitePreset preset) {
     setState(() {
