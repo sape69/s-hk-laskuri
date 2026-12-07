@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -9,6 +10,7 @@ import '../widgets/laite_muokkaus_dialogi.dart';
 import '../widgets/tulos_kortti.dart';
 import '../widgets/porssisahko_kortti.dart';
 import '../widgets/laitevalitsin.dart';
+import '../widgets/laite_lista.dart';
 
 class LaskuriSivu extends StatefulWidget {
   const LaskuriSivu({super.key});
@@ -602,99 +604,16 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
             ),
 
             const SizedBox(height: 24),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'Tallennetut laitteet',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
-                ),
-                if (_tallennetutLaitteet.isNotEmpty)
-                  TextButton.icon(
-                    onPressed: _tyhjennaListaVarmistuksella,
-                    icon: const Icon(
-                      Icons.delete_sweep_outlined,
-                      size: 18,
-                    ),
-                    label: const Text('Tyhjennä lista'),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            if (_ladataan)
-              const Padding(
-                padding: EdgeInsets.all(16),
-                child: Center(
-                  child: CircularProgressIndicator(),
-                ),
-              )
-            else if (_tallennetutLaitteet.isEmpty)
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const Text(
-                        'Ei tallennettuja laitteita. Lisää laite yllä '
-                        'olevalla painikkeella tai palauta oletuslaitteet.',
-                      ),
-                      const SizedBox(height: 12),
-                      OutlinedButton.icon(
-                        onPressed: _palautaOletuslaitteet,
-                        icon: const Icon(Icons.restore, size: 18),
-                        label: const Text('Palauta oletuslaitteet'),
-                      ),
-                    ],
-                  ),
-                ),
-              )
-            else
-              ..._tallennetutLaitteet.map((laite) {
-                final kulutus = laite.kulutusKwh(_kerroin);
-                final hinta = laite.kustannusEuroa(_kerroin);
 
-                return Card(
-                  margin: const EdgeInsets.only(bottom: 8),
-                  child: ListTile(
-                    title: Text(
-                      '${laite.nimi} '
-                      '(${laite.tehoW.toStringAsFixed(0)} W)',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    subtitle: Text(
-                      '${laite.tunnitPaivassa.toStringAsFixed(1)} h/pv '
-                      '• ${laite.hintaSntPerKwh.toStringAsFixed(2)} snt/kWh '
-                      '• ${kulutus.toStringAsFixed(2)} kWh',
-                    ),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          '${hinta.toStringAsFixed(2)} €',
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.edit_outlined),
-                          onPressed: () => _muokkaaLaitetta(laite),
-                          tooltip: 'Muokkaa',
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.delete_outline),
-                          onPressed: () => _poistaLaite(laite.id),
-                          tooltip: 'Poista',
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              }),
+            LaiteLista(
+              laitteet: _tallennetutLaitteet,
+              ladataan: _ladataan,
+              kerroin: _kerroin,
+              onTyhjenna: _tyhjennaListaVarmistuksella,
+              onPalautaOletukset: _palautaOletuslaitteet,
+              onMuokkaa: _muokkaaLaitetta,
+              onPoista: _poistaLaite,
+            ),
           ],
         ),
       ),
