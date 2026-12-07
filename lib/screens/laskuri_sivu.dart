@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -9,6 +8,7 @@ import '../services/hinnan_paivitys_palvelu.dart';
 import '../widgets/laite_muokkaus_dialogi.dart';
 import '../widgets/tulos_kortti.dart';
 import '../widgets/porssisahko_kortti.dart';
+import '../widgets/laitevalitsin.dart';
 
 class LaskuriSivu extends StatefulWidget {
   const LaskuriSivu({super.key});
@@ -499,57 +499,11 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
             ),
             const SizedBox(height: 18),
 
-            Row(
-              children: [
-                Expanded(
-                  child: DropdownButtonFormField<String>(
-                    value: _presetit.any((p) => p.nimi == _valittuLaite)
-                        ? _valittuLaite
-                        : null,
-                    isExpanded: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Pikavalinta',
-                      prefixIcon: Icon(Icons.electrical_services),
-                      isDense: true,
-                      border: OutlineInputBorder(),
-                    ),
-                    hint: const Text('Valitse valmis laite'),
-                    items: _presetit.map((preset) {
-                      return DropdownMenuItem<String>(
-                        value: preset.nimi,
-                        child: Text(
-                          '${preset.nimi} (${preset.tehoW.toInt()} W)',
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      );
-                    }).toList(),
-                    onChanged: (nimi) {
-                      if (nimi == null) return;
-
-                      final preset = _presetit.firstWhere(
-                        (p) => p.nimi == nimi,
-                      );
-
-                      _valitsePreset(preset);
-                    },
-                  ),
-                ),
-                const SizedBox(width: 8),
-                IconButton.filledTonal(
-                  tooltip: 'Lisää uusi laite omilla tiedoilla',
-                  onPressed: _lisaaUusiLaite,
-                  icon: const Icon(Icons.add),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                onPressed: _lisaaUusiLaite,
-                icon: const Icon(Icons.add_circle_outline),
-                label: const Text('Lisää uusi laite omilla tiedoilla'),
-              ),
+            Laitevalitsin(
+              presetit: _presetit,
+              valittuLaite: _valittuLaite,
+              onValitse: _valitsePreset,
+              onLisaaUusi: _lisaaUusiLaite,
             ),
             const SizedBox(height: 18),
 
