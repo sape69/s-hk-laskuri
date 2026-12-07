@@ -16,9 +16,9 @@ jobs:
           keytool -genkey -v -keystore upload-keystore.jks \
             -keyalg RSA -keysize 2048 -validity 10000 \
             -alias upload \
-            -storepass Salasana123! \
-            -keypass Salasana123! \
-            -dname "CN=OmaNimi, OU=Dev, O=OmaApp, L=Helsinki, ST=Uusimaa, C=FI"
+            -storepass Silverfox112 \
+            -keypass Silverfox112 \
+            -dname "CN=Sape, OU=Dev, O=OmaApp, L=Helsinki, ST=Uusimaa, C=FI"
           base64 -w 0 upload-keystore.jks > keystore_base64.txt
 
       - name: Tallenna avain ladattavaksi
