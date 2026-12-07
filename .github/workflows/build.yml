@@ -1,0 +1,41 @@
+name: Build Android App
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+
+      - name: Luo puuttuvat Android-tiedostot
+        run: flutter create . --platforms=android
+
+      - name: Hae paketit
+        run: flutter pub get
+
+      - name: Käännä APK (puhelintestiin)
+        run: flutter build apk --release
+
+      - name: Käännä AAB (Google Play -kauppaan)
+        run: flutter build appbundle --release
+
+      - name: Tallenna valmiit asennustiedostot
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-builds
+          path: |
+            build/app/outputs/flutter-apk/app-release.apk
+            build/app/outputs/bundle/release/app-release.aab
