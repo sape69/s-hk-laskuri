@@ -21,7 +21,7 @@ jobs:
           channel: 'stable'
 
       - name: Luo Android-projekti yksilöllisellä tunnuksella
-        run: flutter create . --platforms=android --org com.omanimi
+        run: flutter create . --platforms=android --org com.Sape
 
       - name: Pura keystore ja luo key.properties
         run: |
