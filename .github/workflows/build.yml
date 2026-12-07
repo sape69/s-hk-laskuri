@@ -1,8 +1,7 @@
+
 name: Build Signed Android App
 
 on:
-  push:
-    branches: [ main ]
   workflow_dispatch:
 
 jobs:
