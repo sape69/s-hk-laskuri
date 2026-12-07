@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 import '../models/tallennettu_laite.dart';
 
@@ -11,6 +12,7 @@ Future<String?> naytaNimeaLaiteDialogi(
   required String oletusNimi,
 }) async {
   final controller = TextEditingController(text: oletusNimi);
+
   final tulos = await showDialog<String>(
     context: context,
     builder: (dialogContext) {
@@ -50,7 +52,166 @@ Future<String?> naytaNimeaLaiteDialogi(
       );
     },
   );
+
   controller.dispose();
+  return tulos;
+}
+
+Future<TallennettuLaite?> naytaUusiLaiteDialogi(
+  BuildContext context, {
+  required double oletusHinta,
+}) async {
+  final nimiController = TextEditingController();
+  final tehoController = TextEditingController();
+  final tunnitController = TextEditingController(text: '1');
+  final hintaController = TextEditingController(
+    text: oletusHinta.toStringAsFixed(2),
+  );
+
+  String? virheTeksti;
+
+  final tulos = await showDialog<TallennettuLaite>(
+    context: context,
+    builder: (dialogContext) {
+      return StatefulBuilder(
+        builder: (context, setDialogState) {
+          return AlertDialog(
+            title: const Text('Lisää uusi laite'),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text(
+                    'Syötä laitteen omat tiedot. '
+                    'Voit muuttaa niitä myöhemmin.',
+                  ),
+                  const SizedBox(height: 16),
+                  TextField(
+                    controller: nimiController,
+                    autofocus: true,
+                    textCapitalization: TextCapitalization.sentences,
+                    decoration: const InputDecoration(
+                      labelText: 'Laitteen nimi',
+                      hintText: 'esim. Astianpesukone',
+                      prefixIcon: Icon(Icons.electrical_services),
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: tehoController,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: 'Teho (W)',
+                      hintText: 'esim. 2000',
+                      prefixIcon: Icon(Icons.bolt),
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: tunnitController,
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                    decoration: const InputDecoration(
+                      labelText: 'Käyttöaika (h / päivä)',
+                      hintText: 'esim. 2,5',
+                      prefixIcon: Icon(Icons.schedule),
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: hintaController,
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                    decoration: const InputDecoration(
+                      labelText: 'Sähkön hinta (snt / kWh)',
+                      prefixIcon: Icon(Icons.euro),
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  if (virheTeksti != null) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      virheTeksti!,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(null),
+                child: const Text('Peruuta'),
+              ),
+              FilledButton.icon(
+                onPressed: () {
+                  final nimi = nimiController.text.trim();
+                  final teho = _parseNumero(tehoController.text);
+                  final tunnit = _parseNumero(tunnitController.text);
+                  final hinta = _parseNumero(hintaController.text);
+
+                  if (nimi.isEmpty) {
+                    setDialogState(() {
+                      virheTeksti = 'Anna laitteelle nimi.';
+                    });
+                    return;
+                  }
+
+                  if (teho == null || teho <= 0 || teho > 50000) {
+                    setDialogState(() {
+                      virheTeksti = 'Syötä teho väliltä 1–50000 W.';
+                    });
+                    return;
+                  }
+
+                  if (tunnit == null || tunnit < 0 || tunnit > 24) {
+                    setDialogState(() {
+                      virheTeksti =
+                          'Syötä käyttöaika väliltä 0–24 h/päivä.';
+                    });
+                    return;
+                  }
+
+                  if (hinta == null || hinta < 0 || hinta > 200) {
+                    setDialogState(() {
+                      virheTeksti =
+                          'Syötä sähkön hinta väliltä 0–200 snt/kWh.';
+                    });
+                    return;
+                  }
+
+                  Navigator.of(dialogContext).pop(
+                    TallennettuLaite(
+                      id: 'laite-${DateTime.now().millisecondsSinceEpoch}',
+                      nimi: nimi,
+                      tehoW: teho,
+                      tunnitPaivassa: tunnit,
+                      hintaSntPerKwh: hinta,
+                    ),
+                  );
+                },
+                icon: const Icon(Icons.add),
+                label: const Text('Lisää laite'),
+              ),
+            ],
+          );
+        },
+      );
+    },
+  );
+
+  nimiController.dispose();
+  tehoController.dispose();
+  tunnitController.dispose();
+  hintaController.dispose();
+
   return tulos;
 }
 
@@ -65,6 +226,7 @@ Future<TallennettuLaite?> naytaMuokkaaLaiteDialogi(
       TextEditingController(text: laite.tunnitPaivassa.toStringAsFixed(1));
   final hintaController =
       TextEditingController(text: laite.hintaSntPerKwh.toStringAsFixed(2));
+
   String? virheTeksti;
 
   final paivitetty = await showDialog<TallennettuLaite>(
@@ -145,6 +307,7 @@ Future<TallennettuLaite?> naytaMuokkaaLaiteDialogi(
                     });
                     return;
                   }
+
                   if (tunnit == null || tunnit < 0 || tunnit > 24) {
                     setDialogState(() {
                       virheTeksti =
@@ -152,6 +315,7 @@ Future<TallennettuLaite?> naytaMuokkaaLaiteDialogi(
                     });
                     return;
                   }
+
                   if (hinta == null || hinta < 0 || hinta > 200) {
                     setDialogState(() {
                       virheTeksti =
@@ -161,6 +325,7 @@ Future<TallennettuLaite?> naytaMuokkaaLaiteDialogi(
                   }
 
                   final siistiNimi = nimiController.text.trim();
+
                   Navigator.of(dialogContext).pop(
                     laite.copyWith(
                       nimi: siistiNimi.isEmpty ? 'Oma laite' : siistiNimi,
