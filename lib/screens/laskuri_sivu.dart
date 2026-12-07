@@ -11,6 +11,7 @@ import '../widgets/tulos_kortti.dart';
 import '../widgets/porssisahko_kortti.dart';
 import '../widgets/laitevalitsin.dart';
 import '../widgets/laite_lista.dart';
+import '../widgets/laskurin_saatimet.dart';
 
 class LaskuriSivu extends StatefulWidget {
   const LaskuriSivu({super.key});
@@ -479,26 +480,26 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
             ),
 
             const SizedBox(height: 16),
-            SegmentedButton<Aikavali>(
-              segments: const [
-                ButtonSegment(
-                  value: Aikavali.paiva,
-                  label: Text('Päivä'),
-                ),
-                ButtonSegment(
-                  value: Aikavali.kuukausi,
-                  label: Text('Kuukausi'),
-                ),
-                ButtonSegment(
-                  value: Aikavali.vuosi,
-                  label: Text('Vuosi'),
-                ),
-              ],
-              selected: {_aikavali},
-              onSelectionChanged: (set) {
-                setState(() => _aikavali = set.first);
+
+            LaskurinSaatimet(
+              aikavali: _aikavali,
+              onAikavaliChanged: (uusi) {
+                setState(() => _aikavali = uusi);
               },
+              tehoW: _tehoW,
+              tehoController: _tehoController,
+              onTehoChanged: _kasitteleTehoSyote,
+              onTehoAsetettu: (arvo) => _asetaTeho(arvo),
+              tunnitPaivassa: _tunnitPaivassa,
+              onKayttoaikaChanged: (arvo) {
+                setState(() => _tunnitPaivassa = arvo);
+              },
+              hintaSntPerKwh: _hintaSntPerKwh,
+              hintaController: _hintaController,
+              onHintaChanged: _kasitteleHintaSyote,
+              onHintaAsetettu: _asetaHinta,
             ),
+
             const SizedBox(height: 18),
 
             Laitevalitsin(
@@ -506,101 +507,6 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
               valittuLaite: _valittuLaite,
               onValitse: _valitsePreset,
               onLisaaUusi: _lisaaUusiLaite,
-            ),
-            const SizedBox(height: 18),
-
-            Text('Teho: ${_tehoW.toStringAsFixed(0)} W'),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                IconButton.filledTonal(
-                  onPressed: () => _asetaTeho(_tehoW - 50),
-                  icon: const Icon(Icons.remove),
-                  tooltip: '-50 W',
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: TextField(
-                    controller: _tehoController,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: 'Teho (W)',
-                      isDense: true,
-                      border: OutlineInputBorder(),
-                    ),
-                    onChanged: _kasitteleTehoSyote,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                IconButton.filledTonal(
-                  onPressed: () => _asetaTeho(_tehoW + 50),
-                  icon: const Icon(Icons.add),
-                  tooltip: '+50 W',
-                ),
-              ],
-            ),
-            Slider(
-              min: 5,
-              max: 8000,
-              divisions: 1599,
-              value: _tehoW.clamp(5, 8000),
-              onChanged: (val) => _asetaTeho(val),
-            ),
-            Text(
-              'Käyttöaika: '
-              '${_tunnitPaivassa.toStringAsFixed(1)} h / päivä',
-            ),
-            Slider(
-              min: 0.1,
-              max: 24.0,
-              divisions: 239,
-              value: _tunnitPaivassa.clamp(0.1, 24.0),
-              onChanged: (val) {
-                setState(() => _tunnitPaivassa = val);
-              },
-            ),
-            Text(
-              'Sähkön hinta: '
-              '${_hintaSntPerKwh.toStringAsFixed(2)} snt / kWh',
-            ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                IconButton.filledTonal(
-                  onPressed: () => _asetaHinta(_hintaSntPerKwh - 0.5),
-                  icon: const Icon(Icons.remove),
-                  tooltip: '-0,5 snt/kWh',
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: TextField(
-                    controller: _hintaController,
-                    keyboardType:
-                        const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    decoration: const InputDecoration(
-                      labelText: 'Hinta (snt/kWh)',
-                      isDense: true,
-                      border: OutlineInputBorder(),
-                    ),
-                    onChanged: _kasitteleHintaSyote,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                IconButton.filledTonal(
-                  onPressed: () => _asetaHinta(_hintaSntPerKwh + 0.5),
-                  icon: const Icon(Icons.add),
-                  tooltip: '+0,5 snt/kWh',
-                ),
-              ],
-            ),
-            Slider(
-              min: 0.0,
-              max: 50.0,
-              divisions: 500,
-              value: _hintaSntPerKwh.clamp(0.0, 50.0),
-              onChanged: (val) => _asetaHinta(val),
             ),
 
             const SizedBox(height: 24),
