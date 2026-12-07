@@ -105,7 +105,7 @@ class PorssisahkoPaiva {
   }
 }
 
-/// Virhe, joka syntyy hintatietojen hakemisessa.
+/// Hintatietojen hakemisessa syntyvä virhe.
 class PorssisahkoVirhe implements Exception {
   final String viesti;
 
@@ -137,23 +137,23 @@ class PorssisahkoPalvelu {
   Future<PorssisahkoPaiva> haeTamanPaivanHinnat({
     bool ohitaValimuisti = false,
   }) async {
-    return _haePaivanHinnat(
+    final paiva = await _haePaivanHinnat(
       'today.json',
       ohitaValimuisti: ohitaValimuisti,
-    ).then((paiva) {
-      if (paiva == null) {
-        throw const PorssisahkoVirhe(
-          'Tämän päivän hintoja ei ole saatavilla.',
-        );
-      }
+    );
 
-      return paiva;
-    });
+    if (paiva == null) {
+      throw const PorssisahkoVirhe(
+        'Tämän päivän hintoja ei ole saatavilla.',
+      );
+    }
+
+    return paiva;
   }
 
   /// Hakee huomisen hinnat.
   ///
-  /// Palauttaa null, jos markkinahintoja ei ole vielä julkaistu.
+  /// Palauttaa null, jos huomisen hintoja ei ole vielä julkaistu.
   Future<PorssisahkoPaiva?> haeHuomisenHinnat({
     bool ohitaValimuisti = false,
   }) {
@@ -163,12 +163,57 @@ class PorssisahkoPalvelu {
     );
   }
 
+  /// Hakee kuluvasta hetkestä seuraavan 24 tunnin hintajaksot.
+  ///
+  /// Yhdistää tämän päivän ja huomisen julkaistut hinnat.
+  /// Jos huomisen hintoja ei ole vielä julkaistu, palauttaa
+  /// tämän päivän jäljellä olevat hintajaksot.
+  Future<List<PorssisahkoHinta>> haeSeuraavan24hHinnat({
+    bool ohitaValimuisti = false,
+  }) async {
+    final nyt = DateTime.now();
+    final loppu = nyt.add(const Duration(hours: 24));
+
+    final tanaan = await haeTamanPaivanHinnat(
+      ohitaValimuisti: ohitaValimuisti,
+    );
+
+    final kaikkiHinnat = <PorssisahkoHinta>[
+      ...tanaan.hinnat,
+    ];
+
+    try {
+      final huomenna = await haeHuomisenHinnat(
+        ohitaValimuisti: ohitaValimuisti,
+      );
+
+      if (huomenna != null) {
+        kaikkiHinnat.addAll(huomenna.hinnat);
+      }
+    } on PorssisahkoVirhe {
+      // Tämän päivän hinnat voidaan näyttää, vaikka
+      // huomisen hintojen hakeminen epäonnistuisi.
+    }
+
+    final seuraavatHinnat = kaikkiHinnat.where((hinta) {
+      return hinta.paattyy.isAfter(nyt) &&
+          hinta.alkaa.isBefore(loppu);
+    }).toList();
+
+    seuraavatHinnat.sort(
+      (a, b) => a.alkaa.compareTo(b.alkaa),
+    );
+
+    return seuraavatHinnat;
+  }
+
   Future<PorssisahkoPaiva?> _haePaivanHinnat(
     String tiedosto, {
     required bool ohitaValimuisti,
   }) async {
     final nyt = DateTime.now();
-    final cacheKey = '${nyt.year}-${nyt.month}-${nyt.day}-$tiedosto';
+    final cacheKey =
+        '${nyt.year}-${nyt.month}-${nyt.day}-$tiedosto';
 
     if (!ohitaValimuisti) {
       final cache = _valimuisti[cacheKey];
@@ -189,11 +234,13 @@ class PorssisahkoPalvelu {
           );
     } catch (e) {
       throw PorssisahkoVirhe(
-        'Hintojen hakeminen epäonnistui. Tarkista internetyhteys. ($e)',
+        'Hintojen hakeminen epäonnistui. '
+        'Tarkista internetyhteys. ($e)',
       );
     }
 
     // Huomisen hinnat eivät ole vielä julkaistut.
+    // 404-vastausta ei tallenneta välimuistiin.
     if (response.statusCode == 404 &&
         tiedosto == 'tomorrow.json') {
       return null;
