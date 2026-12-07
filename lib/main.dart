@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -200,6 +201,32 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
         (summa, laite) => summa + laite.kustannusEuroa(_kerroin),
       );
 
+  String _muodostaYhteenvetoTeksti() {
+    final buffer = StringBuffer()
+      ..writeln('Sähkölaitelaskuri – yhteenveto ($_aikavaliTeksti):')
+      ..writeln(
+        '• Tämä laskelma ($_valittuLaite, ${_tehoW.toStringAsFixed(0)} W, ${_tunnitPaivassa.toStringAsFixed(1)} h/pv): '
+        '${_nykyinenKulutusKwh.toStringAsFixed(2)} kWh / ${_nykyinenKustannusEuroa.toStringAsFixed(2)} €',
+      )
+      ..writeln(
+        '• Tallennetut laitteet yhteensä (${_tallennetutLaitteet.length} kpl): '
+        '${_yhteisKulutusKwh.toStringAsFixed(2)} kWh / ${_yhteisKustannusEuroa.toStringAsFixed(2)} €',
+      );
+    return buffer.toString().trimRight();
+  }
+
+  Future<void> _kopioiYhteenveto() async {
+    final teksti = _muodostaYhteenvetoTeksti();
+    await Clipboard.setData(ClipboardData(text: teksti));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Yhteenveto kopioitu leikepöydälle.'),
+        duration: Duration(seconds: 2),
+      ),
+    );
+  }
+
   void _valitsePreset(LaitePreset preset) {
     setState(() {
       _valittuLaite = preset.nimi;
@@ -335,6 +362,12 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
                             fontWeight: FontWeight.bold,
                           ),
+                    ),
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      onPressed: _kopioiYhteenveto,
+                      icon: const Icon(Icons.copy, size: 18),
+                      label: const Text('Kopioi yhteenveto'),
                     ),
                   ],
                 ),
