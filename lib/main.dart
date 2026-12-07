@@ -554,6 +554,48 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
     );
   }
 
+  Future<void> _tyhjennaListaVarmistuksella() async {
+    if (_tallennetutLaitteet.isEmpty) return;
+
+    final vahvistettu = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('Tyhjennä lista'),
+          content: Text(
+            'Poistetaanko varmasti kaikki ${_tallennetutLaitteet.length} tallennettua laitetta?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('Peruuta'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text('Tyhjennä'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (vahvistettu != true || !mounted) return;
+
+    setState(() {
+      _tallennetutLaitteet.clear();
+    });
+
+    await _tallennaLaitteetLevylle();
+
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Tallennetut laitteet tyhjennetty.'),
+        duration: Duration(seconds: 2),
+      ),
+    );
+  }
+
   Future<void> _poistaLaite(String id) async {
     setState(() {
       _tallennetutLaitteet.removeWhere((laite) => laite.id == id);
@@ -736,11 +778,22 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
               label: const Text('Tallenna laite listaan'),
             ),
             const SizedBox(height: 24),
-            Text(
-              'Tallennetut laitteet',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'Tallennetut laitteet',
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                ),
+                if (_tallennetutLaitteet.isNotEmpty)
+                  TextButton.icon(
+                    onPressed: _tyhjennaListaVarmistuksella,
+                    icon: const Icon(Icons.delete_sweep_outlined, size: 18),
+                    label: const Text('Tyhjennä lista'),
                   ),
+              ],
             ),
             const SizedBox(height: 8),
             if (_ladataan)
