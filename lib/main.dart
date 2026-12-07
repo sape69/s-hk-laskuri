@@ -289,7 +289,24 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         content: Text('Tallennetut laitteet tyhjennetty.'),
-        duration: Duration(seconds: 2),
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
+  Future<void> _palautaOletuslaitteet() async {
+    final palautetut = List<TallennettuLaite>.from(LaiteVarasto.oletusLaitteet);
+    setState(() {
+      _tallennetutLaitteet = palautetut;
+    });
+
+    await _varasto.tallennaLaitteet(_tallennetutLaitteet);
+
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Oletuslaitteet palautettu.'),
+        duration: const Duration(seconds: 2),
       ),
     );
   }
@@ -467,11 +484,22 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
                 child: Center(child: CircularProgressIndicator()),
               )
             else if (_tallennetutLaitteet.isEmpty)
-              const Card(
+              Card(
                 child: Padding(
-                  padding: EdgeInsets.all(16),
-                  child: Text(
-                    'Ei tallennettuja laitteita. Lisää laite yllä olevalla napilla.',
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Text(
+                        'Ei tallennettuja laitteita. Lisää laite yllä olevalla napilla tai palauta oletuslaitteet.',
+                      ),
+                      const SizedBox(height: 12),
+                      OutlinedButton.icon(
+                        onPressed: _palautaOletuslaitteet,
+                        icon: const Icon(Icons.restore, size: 18),
+                        label: const Text('Palauta oletuslaitteet'),
+                      ),
+                    ],
                   ),
                 ),
               )
