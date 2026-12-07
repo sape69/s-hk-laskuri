@@ -1,12 +1,11 @@
 
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'models/tallennettu_laite.dart';
 import 'services/laite_varasto.dart';
 import 'services/porssisahko_palvelu.dart';
+import 'services/hinnan_paivitys_palvelu.dart';
 import 'widgets/laite_muokkaus_dialogi.dart';
 import 'widgets/tulos_kortti.dart';
 
@@ -41,8 +40,7 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
   final LaiteVarasto _varasto = LaiteVarasto();
   final PorssisahkoPalvelu _porssiPalvelu = PorssisahkoPalvelu();
 
-  Timer? _automaattinenPaivitysAjastin;
-  DateTime? _viimeisinAutomaattinenYritys;
+  late final HinnanPaivitysPalvelu _hinnanPaivitysPalvelu;
 
   PorssisahkoPaiva? _huomisenHinnat;
   bool _ladataanPorssihintoja = false;
@@ -67,7 +65,6 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
   double _tunnitPaivassa = 1.5;
   double _hintaSntPerKwh = 12.0;
   Aikavali _aikavali = Aikavali.kuukausi;
-  int _laskuriId = 100;
 
   @override
   void initState() {
@@ -83,17 +80,20 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
 
     _alustaLaitteet();
 
+    // Haetaan huomisen hinnat heti sovelluksen käynnistyessä.
     _haeHuomisenHinnat();
 
-    _automaattinenPaivitysAjastin = Timer.periodic(
-      const Duration(minutes: 30),
-      (_) => _tarkistaAutomaattinenPaivitys(),
+    // Automaattinen tarkistus hoidetaan erillisessä palvelussa.
+    _hinnanPaivitysPalvelu = HinnanPaivitysPalvelu(
+      paivita: _paivitaAutomaattisesti,
     );
+
+    _hinnanPaivitysPalvelu.kaynnista();
   }
 
   @override
   void dispose() {
-    _automaattinenPaivitysAjastin?.cancel();
+    _hinnanPaivitysPalvelu.dispose();
     _porssiPalvelu.dispose();
     _tehoController.dispose();
     _hintaController.dispose();
@@ -123,8 +123,7 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
 
         if (paiva == null) {
           _porssihintaVirhe =
-              'Huomisen hinnat eivät ole vielä julkaistu. '
-              'Ne ilmestyvät yleensä iltapäivällä.';
+              'Huomisen hinnat eivät ole vielä julkaistu.';
         } else {
           _porssihintaVirhe = null;
         }
@@ -141,28 +140,18 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
     }
   }
 
-  void _tarkistaAutomaattinenPaivitys() {
-    if (!mounted || _huomisenHinnat != null) return;
-    if (_ladataanPorssihintoja) return;
+  Future<bool> _paivitaAutomaattisesti() async {
+    if (!mounted) return false;
 
-    final nyt = DateTime.now();
-    final minuutit = nyt.hour * 60 + nyt.minute;
+    // Jos hinnat löytyivät jo manuaalisella päivityksellä,
+    // automaattista tarkistusta ei enää tarvita.
+    if (_huomisenHinnat != null) return true;
 
-    if (minuutit < 13 * 60 + 30 || minuutit > 16 * 60) {
-      return;
-    }
-
-    if (_viimeisinAutomaattinenYritys != null &&
-        nyt.difference(_viimeisinAutomaattinenYritys!) <
-            const Duration(minutes: 29)) {
-      return;
-    }
-
-    _viimeisinAutomaattinenYritys = nyt;
-
-    _haeHuomisenHinnat(
+    await _haeHuomisenHinnat(
       ohitaValimuisti: true,
     );
+
+    return mounted && _huomisenHinnat != null;
   }
 
   String _muotoileHinta(double hinta) {
@@ -327,6 +316,13 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
                     _porssihintaVirhe ??
                         'Huomisen hintoja odotetaan.',
                     textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Tarkistamme uusia hintoja automaattisesti '
+                    '5 minuutin välein klo 13.00 alkaen.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 12),
                   ),
                   const SizedBox(height: 12),
                   OutlinedButton.icon(
