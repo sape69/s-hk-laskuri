@@ -46,6 +46,22 @@ class TallennettuLaite {
     required this.hintaSntPerKwh,
   });
 
+  TallennettuLaite copyWith({
+    String? id,
+    String? nimi,
+    double? tehoW,
+    double? tunnitPaivassa,
+    double? hintaSntPerKwh,
+  }) {
+    return TallennettuLaite(
+      id: id ?? this.id,
+      nimi: nimi ?? this.nimi,
+      tehoW: tehoW ?? this.tehoW,
+      tunnitPaivassa: tunnitPaivassa ?? this.tunnitPaivassa,
+      hintaSntPerKwh: hintaSntPerKwh ?? this.hintaSntPerKwh,
+    );
+  }
+
   double kulutusKwh(int kerroin) => (tehoW / 1000.0) * tunnitPaivassa * kerroin;
 
   double kustannusEuroa(int kerroin) =>
@@ -135,6 +151,11 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
     super.dispose();
   }
 
+  double? _parseNumero(String syote) {
+    final siisti = syote.replaceAll(',', '.').trim();
+    return double.tryParse(siisti);
+  }
+
   void _synkronoiTehoKentta(double uusiTeho) {
     final teksti = uusiTeho.toStringAsFixed(0);
     if (_tehoController.text != teksti) {
@@ -177,8 +198,7 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
   }
 
   void _kasitteleTehoSyote(String syote) {
-    final siisti = syote.replaceAll(',', '.').trim();
-    final parsed = double.tryParse(siisti);
+    final parsed = _parseNumero(syote);
     if (parsed == null) return;
     final rajattu = parsed.clamp(1.0, 50000.0);
     setState(() {
@@ -191,8 +211,7 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
   }
 
   void _kasitteleHintaSyote(String syote) {
-    final siisti = syote.replaceAll(',', '.').trim();
-    final parsed = double.tryParse(siisti);
+    final parsed = _parseNumero(syote);
     if (parsed == null) return;
     final rajattu = parsed.clamp(0.0, 200.0);
     setState(() {
@@ -383,6 +402,153 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text('$nimi tallennettu pysyvästi.'),
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
+  Future<void> _muokkaaLaitetta(TallennettuLaite laite) async {
+    final nimiController = TextEditingController(text: laite.nimi);
+    final tehoController =
+        TextEditingController(text: laite.tehoW.toStringAsFixed(0));
+    final tunnitController =
+        TextEditingController(text: laite.tunnitPaivassa.toStringAsFixed(1));
+    final hintaController =
+        TextEditingController(text: laite.hintaSntPerKwh.toStringAsFixed(2));
+    String? virheTeksti;
+
+    final paivitetty = await showDialog<TallennettuLaite>(
+      context: context,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return AlertDialog(
+              title: const Text('Muokkaa laitetta'),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextField(
+                      controller: nimiController,
+                      textCapitalization: TextCapitalization.sentences,
+                      decoration: const InputDecoration(
+                        labelText: 'Nimi',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: tehoController,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                        labelText: 'Teho (W)',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: tunnitController,
+                      keyboardType:
+                          const TextInputType.numberWithOptions(decimal: true),
+                      decoration: const InputDecoration(
+                        labelText: 'Käyttöaika (h / päivä)',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: hintaController,
+                      keyboardType:
+                          const TextInputType.numberWithOptions(decimal: true),
+                      decoration: const InputDecoration(
+                        labelText: 'Sähkön hinta (snt / kWh)',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                    if (virheTeksti != null) ...[
+                      const SizedBox(height: 10),
+                      Text(
+                        virheTeksti!,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.error,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(dialogContext).pop(null),
+                  child: const Text('Peruuta'),
+                ),
+                FilledButton(
+                  onPressed: () {
+                    final teho = _parseNumero(tehoController.text);
+                    final tunnit = _parseNumero(tunnitController.text);
+                    final hinta = _parseNumero(hintaController.text);
+
+                    if (teho == null || teho <= 0 || teho > 50000) {
+                      setDialogState(() {
+                        virheTeksti = 'Syötä kelvollinen teho (1–50000 W).';
+                      });
+                      return;
+                    }
+                    if (tunnit == null || tunnit < 0 || tunnit > 24) {
+                      setDialogState(() {
+                        virheTeksti =
+                            'Syötä kelvollinen käyttöaika (0–24 h/pv).';
+                      });
+                      return;
+                    }
+                    if (hinta == null || hinta < 0 || hinta > 200) {
+                      setDialogState(() {
+                        virheTeksti =
+                            'Syötä kelvollinen hinta (0–200 snt/kWh).';
+                      });
+                      return;
+                    }
+
+                    final siistiNimi = nimiController.text.trim();
+                    Navigator.of(dialogContext).pop(
+                      laite.copyWith(
+                        nimi: siistiNimi.isEmpty ? 'Oma laite' : siistiNimi,
+                        tehoW: teho,
+                        tunnitPaivassa: tunnit,
+                        hintaSntPerKwh: hinta,
+                      ),
+                    );
+                  },
+                  child: const Text('Tallenna'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+
+    nimiController.dispose();
+    tehoController.dispose();
+    tunnitController.dispose();
+    hintaController.dispose();
+
+    if (paivitetty == null || !mounted) return;
+
+    setState(() {
+      final index = _tallennetutLaitteet.indexWhere((item) => item.id == laite.id);
+      if (index != -1) {
+        _tallennetutLaitteet[index] = paivitetty;
+      }
+    });
+
+    await _tallennaLaitteetLevylle();
+
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('${paivitetty.nimi} päivitetty.'),
         duration: const Duration(seconds: 2),
       ),
     );
@@ -611,6 +777,11 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
                         Text(
                           '${hinta.toStringAsFixed(2)} €',
                           style: const TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.edit_outlined),
+                          onPressed: () => _muokkaaLaitetta(laite),
+                          tooltip: 'Muokkaa',
                         ),
                         IconButton(
                           icon: const Icon(Icons.delete_outline),
