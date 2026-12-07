@@ -1,7 +1,8 @@
-import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'models/tallennettu_laite.dart';
+import 'services/laite_varasto.dart';
+import 'widgets/laite_muokkaus_dialogi.dart';
+import 'widgets/tulos_kortti.dart';
 
 void main() {
   runApp(const SahkolaskuriApp());
@@ -23,70 +24,6 @@ class SahkolaskuriApp extends StatelessWidget {
   }
 }
 
-class LaitePreset {
-  final String nimi;
-  final double tehoW;
-  final double tunnitPaivassa;
-
-  const LaitePreset(this.nimi, this.tehoW, this.tunnitPaivassa);
-}
-
-class TallennettuLaite {
-  final String id;
-  final String nimi;
-  final double tehoW;
-  final double tunnitPaivassa;
-  final double hintaSntPerKwh;
-
-  const TallennettuLaite({
-    required this.id,
-    required this.nimi,
-    required this.tehoW,
-    required this.tunnitPaivassa,
-    required this.hintaSntPerKwh,
-  });
-
-  TallennettuLaite copyWith({
-    String? id,
-    String? nimi,
-    double? tehoW,
-    double? tunnitPaivassa,
-    double? hintaSntPerKwh,
-  }) {
-    return TallennettuLaite(
-      id: id ?? this.id,
-      nimi: nimi ?? this.nimi,
-      tehoW: tehoW ?? this.tehoW,
-      tunnitPaivassa: tunnitPaivassa ?? this.tunnitPaivassa,
-      hintaSntPerKwh: hintaSntPerKwh ?? this.hintaSntPerKwh,
-    );
-  }
-
-  double kulutusKwh(int kerroin) => (tehoW / 1000.0) * tunnitPaivassa * kerroin;
-
-  double kustannusEuroa(int kerroin) =>
-      kulutusKwh(kerroin) * (hintaSntPerKwh / 100.0);
-
-  Map<String, dynamic> toJson() => {
-        'id': id,
-        'nimi': nimi,
-        'tehoW': tehoW,
-        'tunnitPaivassa': tunnitPaivassa,
-        'hintaSntPerKwh': hintaSntPerKwh,
-      };
-
-  factory TallennettuLaite.fromJson(Map<String, dynamic> json) =>
-      TallennettuLaite(
-        id: json['id'] as String,
-        nimi: json['nimi'] as String,
-        tehoW: (json['tehoW'] as num).toDouble(),
-        tunnitPaivassa: (json['tunnitPaivassa'] as num).toDouble(),
-        hintaSntPerKwh: (json['hintaSntPerKwh'] as num).toDouble(),
-      );
-}
-
-enum Aikavali { paiva, kuukausi, vuosi }
-
 class LaskuriSivu extends StatefulWidget {
   const LaskuriSivu({super.key});
 
@@ -95,7 +32,7 @@ class LaskuriSivu extends StatefulWidget {
 }
 
 class _LaskuriSivuState extends State<LaskuriSivu> {
-  static const String _storageKey = 'tallennetut_laitteet_v1';
+  final LaiteVarasto _varasto = LaiteVarasto();
 
   final List<LaitePreset> _presetit = const [
     LaitePreset('Sauna', 6000, 1.5),
@@ -103,23 +40,6 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
     LaitePreset('ILP', 900, 8.0),
     LaitePreset('Pelikone', 450, 3.0),
     LaitePreset('Jääkaappi', 120, 24.0),
-  ];
-
-  final List<TallennettuLaite> _oletusLaitteet = const [
-    TallennettuLaite(
-      id: 'init-1',
-      nimi: 'Jääkaappi',
-      tehoW: 120,
-      tunnitPaivassa: 24.0,
-      hintaSntPerKwh: 12.0,
-    ),
-    TallennettuLaite(
-      id: 'init-2',
-      nimi: 'Pelikone',
-      tehoW: 450,
-      tunnitPaivassa: 3.0,
-      hintaSntPerKwh: 12.0,
-    ),
   ];
 
   late final TextEditingController _tehoController;
@@ -141,7 +61,7 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
     _tehoController = TextEditingController(text: _tehoW.toStringAsFixed(0));
     _hintaController =
         TextEditingController(text: _hintaSntPerKwh.toStringAsFixed(2));
-    _lataaLaitteet();
+    _alustaLaitteet();
   }
 
   @override
@@ -149,6 +69,15 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
     _tehoController.dispose();
     _hintaController.dispose();
     super.dispose();
+  }
+
+  Future<void> _alustaLaitteet() async {
+    final laitteet = await _varasto.lataaLaitteet();
+    if (!mounted) return;
+    setState(() {
+      _tallennetutLaitteet = laitteet;
+      _ladataan = false;
+    });
   }
 
   double? _parseNumero(String syote) {
@@ -219,47 +148,6 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
     });
   }
 
-  Future<void> _lataaLaitteet() async {
-    final prefs = await SharedPreferences.getInstance();
-    final tallennettuJson = prefs.getString(_storageKey);
-
-    if (!mounted) return;
-
-    if (tallennettuJson == null) {
-      setState(() {
-        _tallennetutLaitteet = List<TallennettuLaite>.from(_oletusLaitteet);
-        _ladataan = false;
-      });
-      await _tallennaLaitteetLevylle();
-      return;
-    }
-
-    try {
-      final List<dynamic> decoded = jsonDecode(tallennettuJson) as List<dynamic>;
-      final laitteet = decoded
-          .map((item) => TallennettuLaite.fromJson(item as Map<String, dynamic>))
-          .toList();
-
-      setState(() {
-        _tallennetutLaitteet = laitteet;
-        _ladataan = false;
-      });
-    } catch (_) {
-      setState(() {
-        _tallennetutLaitteet = List<TallennettuLaite>.from(_oletusLaitteet);
-        _ladataan = false;
-      });
-    }
-  }
-
-  Future<void> _tallennaLaitteetLevylle() async {
-    final prefs = await SharedPreferences.getInstance();
-    final encoded = jsonEncode(
-      _tallennetutLaitteet.map((laite) => laite.toJson()).toList(),
-    );
-    await prefs.setString(_storageKey, encoded);
-  }
-
   int get _kerroin {
     switch (_aikavali) {
       case Aikavali.paiva:
@@ -298,32 +186,6 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
         (summa, laite) => summa + laite.kustannusEuroa(_kerroin),
       );
 
-  String _muodostaYhteenvetoTeksti() {
-    final buffer = StringBuffer()
-      ..writeln('Sähkölaitelaskuri – yhteenveto ($_aikavaliTeksti):')
-      ..writeln(
-        '• Tämä laskelma ($_valittuLaite, ${_tehoW.toStringAsFixed(0)} W, ${_tunnitPaivassa.toStringAsFixed(1)} h/pv, ${_hintaSntPerKwh.toStringAsFixed(2)} snt/kWh): '
-        '${_nykyinenKulutusKwh.toStringAsFixed(2)} kWh / ${_nykyinenKustannusEuroa.toStringAsFixed(2)} €',
-      )
-      ..writeln(
-        '• Tallennetut laitteet yhteensä (${_tallennetutLaitteet.length} kpl): '
-        '${_yhteisKulutusKwh.toStringAsFixed(2)} kWh / ${_yhteisKustannusEuroa.toStringAsFixed(2)} €',
-      );
-    return buffer.toString().trimRight();
-  }
-
-  Future<void> _kopioiYhteenveto() async {
-    final teksti = _muodostaYhteenvetoTeksti();
-    await Clipboard.setData(ClipboardData(text: teksti));
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Yhteenveto kopioitu leikepöydälle.'),
-        duration: Duration(seconds: 2),
-      ),
-    );
-  }
-
   void _valitsePreset(LaitePreset preset) {
     setState(() {
       _valittuLaite = preset.nimi;
@@ -333,53 +195,11 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
     _synkronoiTehoKentta(preset.tehoW);
   }
 
-  Future<String?> _kysyLaitteenNimi() async {
-    final controller = TextEditingController(text: _valittuLaite);
-    final tulos = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          title: const Text('Nimeä laite'),
-          content: TextField(
-            controller: controller,
-            autofocus: true,
-            textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(
-              labelText: 'Laitteen nimi',
-              hintText: 'esim. Lattialämmitys',
-              border: OutlineInputBorder(),
-            ),
-            onSubmitted: (value) {
-              final siisti = value.trim();
-              Navigator.of(dialogContext).pop(
-                siisti.isEmpty ? 'Oma laite' : siisti,
-              );
-            },
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(null),
-              child: const Text('Peruuta'),
-            ),
-            FilledButton(
-              onPressed: () {
-                final siisti = controller.text.trim();
-                Navigator.of(dialogContext).pop(
-                  siisti.isEmpty ? 'Oma laite' : siisti,
-                );
-              },
-              child: const Text('Tallenna'),
-            ),
-          ],
-        );
-      },
-    );
-    controller.dispose();
-    return tulos;
-  }
-
   Future<void> _tallennaLaiteListaan() async {
-    final nimi = await _kysyLaitteenNimi();
+    final nimi = await naytaNimeaLaiteDialogi(
+      context,
+      oletusNimi: _valittuLaite,
+    );
     if (nimi == null || !mounted) return;
 
     setState(() {
@@ -396,7 +216,7 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
       );
     });
 
-    await _tallennaLaitteetLevylle();
+    await _varasto.tallennaLaitteet(_tallennetutLaitteet);
 
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -408,132 +228,10 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
   }
 
   Future<void> _muokkaaLaitetta(TallennettuLaite laite) async {
-    final nimiController = TextEditingController(text: laite.nimi);
-    final tehoController =
-        TextEditingController(text: laite.tehoW.toStringAsFixed(0));
-    final tunnitController =
-        TextEditingController(text: laite.tunnitPaivassa.toStringAsFixed(1));
-    final hintaController =
-        TextEditingController(text: laite.hintaSntPerKwh.toStringAsFixed(2));
-    String? virheTeksti;
-
-    final paivitetty = await showDialog<TallennettuLaite>(
-      context: context,
-      builder: (dialogContext) {
-        return StatefulBuilder(
-          builder: (context, setDialogState) {
-            return AlertDialog(
-              title: const Text('Muokkaa laitetta'),
-              content: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    TextField(
-                      controller: nimiController,
-                      textCapitalization: TextCapitalization.sentences,
-                      decoration: const InputDecoration(
-                        labelText: 'Nimi',
-                        border: OutlineInputBorder(),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: tehoController,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
-                        labelText: 'Teho (W)',
-                        border: OutlineInputBorder(),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: tunnitController,
-                      keyboardType:
-                          const TextInputType.numberWithOptions(decimal: true),
-                      decoration: const InputDecoration(
-                        labelText: 'Käyttöaika (h / päivä)',
-                        border: OutlineInputBorder(),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: hintaController,
-                      keyboardType:
-                          const TextInputType.numberWithOptions(decimal: true),
-                      decoration: const InputDecoration(
-                        labelText: 'Sähkön hinta (snt / kWh)',
-                        border: OutlineInputBorder(),
-                      ),
-                    ),
-                    if (virheTeksti != null) ...[
-                      const SizedBox(height: 10),
-                      Text(
-                        virheTeksti!,
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.error,
-                          fontSize: 13,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.of(dialogContext).pop(null),
-                  child: const Text('Peruuta'),
-                ),
-                FilledButton(
-                  onPressed: () {
-                    final teho = _parseNumero(tehoController.text);
-                    final tunnit = _parseNumero(tunnitController.text);
-                    final hinta = _parseNumero(hintaController.text);
-
-                    if (teho == null || teho <= 0 || teho > 50000) {
-                      setDialogState(() {
-                        virheTeksti = 'Syötä kelvollinen teho (1–50000 W).';
-                      });
-                      return;
-                    }
-                    if (tunnit == null || tunnit < 0 || tunnit > 24) {
-                      setDialogState(() {
-                        virheTeksti =
-                            'Syötä kelvollinen käyttöaika (0–24 h/pv).';
-                      });
-                      return;
-                    }
-                    if (hinta == null || hinta < 0 || hinta > 200) {
-                      setDialogState(() {
-                        virheTeksti =
-                            'Syötä kelvollinen hinta (0–200 snt/kWh).';
-                      });
-                      return;
-                    }
-
-                    final siistiNimi = nimiController.text.trim();
-                    Navigator.of(dialogContext).pop(
-                      laite.copyWith(
-                        nimi: siistiNimi.isEmpty ? 'Oma laite' : siistiNimi,
-                        tehoW: teho,
-                        tunnitPaivassa: tunnit,
-                        hintaSntPerKwh: hinta,
-                      ),
-                    );
-                  },
-                  child: const Text('Tallenna'),
-                ),
-              ],
-            );
-          },
-        );
-      },
+    final paivitetty = await naytaMuokkaaLaiteDialogi(
+      context,
+      laite: laite,
     );
-
-    nimiController.dispose();
-    tehoController.dispose();
-    tunnitController.dispose();
-    hintaController.dispose();
-
     if (paivitetty == null || !mounted) return;
 
     setState(() {
@@ -543,7 +241,7 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
       }
     });
 
-    await _tallennaLaitteetLevylle();
+    await _varasto.tallennaLaitteet(_tallennetutLaitteet);
 
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -585,7 +283,7 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
       _tallennetutLaitteet.clear();
     });
 
-    await _tallennaLaitteetLevylle();
+    await _varasto.tallennaLaitteet(_tallennetutLaitteet);
 
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -600,7 +298,7 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
     setState(() {
       _tallennetutLaitteet.removeWhere((laite) => laite.id == id);
     });
-    await _tallennaLaitteetLevylle();
+    await _varasto.tallennaLaitteet(_tallennetutLaitteet);
   }
 
   @override
@@ -615,50 +313,17 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Card(
-              color: Theme.of(context).colorScheme.primaryContainer,
-              child: Padding(
-                padding: const EdgeInsets.all(18),
-                child: Column(
-                  children: [
-                    Text(
-                      'Tämä laskelma ($_aikavaliTeksti)',
-                      style: Theme.of(context).textTheme.bodyMedium,
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      '${_nykyinenKustannusEuroa.toStringAsFixed(2)} €',
-                      style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                            fontWeight: FontWeight.bold,
-                          ),
-                    ),
-                    Text(
-                      '${_nykyinenKulutusKwh.toStringAsFixed(2)} kWh',
-                      style: Theme.of(context).textTheme.titleSmall,
-                    ),
-                    const Divider(height: 20),
-                    Text(
-                      'Tallennetut laitteet yhteensä (${_tallennetutLaitteet.length} kpl)',
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      '${_yhteisKustannusEuroa.toStringAsFixed(2)} €  •  ${_yhteisKulutusKwh.toStringAsFixed(2)} kWh',
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.bold,
-                          ),
-                    ),
-                    const SizedBox(height: 12),
-                    OutlinedButton.icon(
-                      onPressed: _kopioiYhteenveto,
-                      icon: const Icon(Icons.copy, size: 18),
-                      label: const Text('Kopioi yhteenveto'),
-                    ),
-                  ],
-                ),
-              ),
+            TulosKortti(
+              aikavaliTeksti: _aikavaliTeksti,
+              valittuLaite: _valittuLaite,
+              tehoW: _tehoW,
+              tunnitPaivassa: _tunnitPaivassa,
+              hintaSntPerKwh: _hintaSntPerKwh,
+              nykyinenKulutusKwh: _nykyinenKulutusKwh,
+              nykyinenKustannusEuroa: _nykyinenKustannusEuroa,
+              laitteidenMaara: _tallennetutLaitteet.length,
+              yhteisKulutusKwh: _yhteisKulutusKwh,
+              yhteisKustannusEuroa: _yhteisKustannusEuroa,
             ),
             const SizedBox(height: 16),
             SegmentedButton<Aikavali>(
