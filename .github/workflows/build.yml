@@ -1,4 +1,4 @@
-name: Build Android App
+name: Build Signed Android App
 
 on:
   push:
@@ -20,22 +20,60 @@ jobs:
         with:
           channel: 'stable'
 
-      - name: Luo puuttuvat Android-tiedostot
-        run: flutter create . --platforms=android
+      - name: Luo Android-projekti yksilöllisellä tunnuksella
+        run: flutter create . --platforms=android --org com.omanimi
 
-      - name: Hae paketit
-        run: flutter pub get
+      - name: Pura keystore ja luo key.properties
+        run: |
+          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 --decode > android/app/upload-keystore.jks
+          cat <<EOF > android/key.properties
+          storePassword=${{ secrets.KEYSTORE_PASSWORD }}
+          keyPassword=${{ secrets.KEY_PASSWORD }}
+          keyAlias=${{ secrets.KEY_ALIAS }}
+          storeFile=upload-keystore.jks
+          EOF
 
-      - name: Käännä APK (puhelintestiin)
-        run: flutter build apk --release
+      - name: Ota release-allekirjoitus käyttöön build.gradle.kts-tiedostossa
+        run: |
+          python3 -c '
+          import pathlib
+          p = pathlib.Path("android/app/build.gradle.kts")
+          if not p.exists():
+              p = pathlib.Path("android/app/build.gradle")
+          txt = p.read_text()
+          sign_cfg = """
+          import java.util.Properties
+          import java.io.FileInputStream
+          val keystoreProperties = Properties()
+          val keystorePropertiesFile = rootProject.file("key.properties")
+          if (keystorePropertiesFile.exists()) {
+              keystoreProperties.load(FileInputStream(keystorePropertiesFile))
+          }
+          """
+          if "build.gradle.kts" in p.name:
+              txt = sign_cfg + txt.replace(
+                  "signingConfig = signingConfigs.getByName(\"debug\")",
+                  """signingConfigs.create("release") {
+                      keyAlias = keystoreProperties.getProperty("keyAlias")
+                      keyPassword = keystoreProperties.getProperty("keyPassword")
+                      storeFile = file(keystoreProperties.getProperty("storeFile"))
+                      storePassword = keystoreProperties.getProperty("storePassword")
+                  }
+                  signingConfig = signingConfigs.getByName("release")"""
+              )
+          p.write_text(txt)
+          '
 
-      - name: Käännä AAB (Google Play -kauppaan)
-        run: flutter build appbundle --release
+      - name: Hae paketit ja käännä APK + AAB
+        run: |
+          flutter pub get
+          flutter build apk --release
+          flutter build appbundle --release
 
       - name: Tallenna valmiit asennustiedostot
         uses: actions/upload-artifact@v4
         with:
-          name: android-builds
+          name: signed-android-builds
           path: |
             build/app/outputs/flutter-apk/app-release.apk
             build/app/outputs/bundle/release/app-release.aab
