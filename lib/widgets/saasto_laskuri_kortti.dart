@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import '../services/porssisahko_palvelu.dart';
 import '../services/saasto_laskenta_palvelu.dart';
 
-/// Näyttää laitteen käyttöajan siirtämisestä saatavan säästöarvion.
+/// Avattava säästölaskuri.
 class SaastoLaskuriKortti extends StatelessWidget {
   final List<PorssisahkoHinta> hinnat;
   final double tehoW;
@@ -53,39 +53,41 @@ class SaastoLaskuriKortti extends StatelessWidget {
 
     return Card(
       clipBehavior: Clip.antiAlias,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+      child: Theme(
+        data: Theme.of(context).copyWith(
+          dividerColor: Colors.transparent,
+        ),
+        child: ExpansionTile(
+          initiallyExpanded: false,
+          tilePadding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 8,
+          ),
+          childrenPadding: const EdgeInsets.fromLTRB(
+            16,
+            0,
+            16,
+            16,
+          ),
+          leading: Icon(
+            Icons.savings_outlined,
+            color: vari,
+            size: 30,
+          ),
+          title: Text(
+            'SÄÄSTÖLASKURI',
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 0.5,
+                ),
+          ),
+          subtitle: const Text(
+            'Katso, kuinka paljon voit säästää '
+            'käyttämällä laitetta halvempaan aikaan.',
+          ),
           children: [
-            Row(
-              children: [
-                Icon(
-                  Icons.savings_outlined,
-                  color: vari,
-                  size: 27,
-                ),
-                const SizedBox(width: 9),
-                Expanded(
-                  child: Text(
-                    'Säästölaskuri',
-                    style: Theme.of(context)
-                        .textTheme
-                        .titleMedium
-                        ?.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Katso, kuinka paljon voit säästää siirtämällä '
-              'laitteen käytön halvempaan ajankohtaan.',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-            const SizedBox(height: 16),
+            const Divider(height: 1),
+            const SizedBox(height: 12),
 
             if (hinnat.isEmpty)
               const _SaastoTyhjaTila(
@@ -121,12 +123,16 @@ class SaastoLaskuriKortti extends StatelessWidget {
                   ),
                 ],
               ),
+
               const SizedBox(height: 10),
 
               _KustannusRivi(
                 otsikko: 'Kustannus keskihinnalla',
-                arvo: _euroa(tulos.keskimaarainenKustannusEuroa),
+                arvo: _euroa(
+                  tulos.keskimaarainenKustannusEuroa,
+                ),
               ),
+
               _KustannusRivi(
                 otsikko: 'Kustannus halvimpana aikana',
                 arvo: _euroa(tulos.halvinKustannusEuroa),
@@ -213,10 +219,12 @@ class SaastoLaskuriKortti extends StatelessWidget {
                       '${_paivamaara(tulos.halvinAlkaa)} '
                       '${_aika(tulos.halvinAlkaa)}–'
                       '${_aika(tulos.halvinPaattyy)}',
-                      style:
-                          Theme.of(context).textTheme.titleLarge?.copyWith(
-                                fontWeight: FontWeight.bold,
-                              ),
+                      style: Theme.of(context)
+                          .textTheme
+                          .titleLarge
+                          ?.copyWith(
+                            fontWeight: FontWeight.bold,
+                          ),
                     ),
                     const SizedBox(height: 5),
                     Text(
@@ -228,6 +236,7 @@ class SaastoLaskuriKortti extends StatelessWidget {
               ),
 
               const SizedBox(height: 12),
+
               Text(
                 'Arvio perustuu laitteen tasaiseen tehonkulutukseen '
                 'ja saatavilla oleviin pörssisähkön hintoihin. '
