@@ -115,24 +115,35 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
     }
   }
 
+  /// Tarkistaa nimenomaan huomisen hinnat.
+  ///
+  /// Tämän päivän hintojen löytyminen ei riitä lopettamaan
+  /// automaattista tarkistusta.
   Future<bool> _paivitaAutomaattisesti() async {
     if (!mounted) return false;
 
-    if (_seuraavan24hHinnat.isNotEmpty) {
-      final nyt = DateTime.now();
-
-      final vanhentuneita = _seuraavan24hHinnat.every(
-        (hinta) => !hinta.paattyy.isAfter(nyt),
+    try {
+      final huomisenHinnat =
+          await _porssiPalvelu.haeHuomisenHinnat(
+        ohitaValimuisti: true,
       );
 
-      if (!vanhentuneita) return true;
+      if (!mounted) return false;
+
+      // Päivitetään samalla näkyvä 24 tunnin hintakalenteri.
+      await _haeSeuraavan24hHinnat(
+        ohitaValimuisti: true,
+      );
+
+      if (!mounted) return false;
+
+      // Tarkistus päättyy vasta, kun huomisen hinnat löytyvät.
+      return huomisenHinnat != null &&
+          huomisenHinnat.hinnat.isNotEmpty;
+    } catch (_) {
+      // Verkkovirheen jälkeen ajastin yrittää uudelleen.
+      return false;
     }
-
-    await _haeSeuraavan24hHinnat(
-      ohitaValimuisti: true,
-    );
-
-    return mounted && _seuraavan24hHinnat.isNotEmpty;
   }
 
   Future<void> _avaaHintalahde() async {
