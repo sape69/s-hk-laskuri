@@ -8,6 +8,7 @@ import '../services/laite_varasto.dart';
 import '../services/porssisahko_palvelu.dart';
 import '../services/hinnan_paivitys_palvelu.dart';
 import '../services/laskenta_palvelu.dart';
+import '../services/hintahalytys_palvelu.dart';
 import '../widgets/laite_muokkaus_dialogi.dart';
 import '../widgets/tulos_kortti.dart';
 import '../widgets/24h_hintakalenteri.dart';
@@ -15,6 +16,7 @@ import '../widgets/laitevalitsin.dart';
 import '../widgets/laite_lista.dart';
 import '../widgets/laskurin_saatimet.dart';
 import '../widgets/saasto_laskuri_kortti.dart';
+import '../widgets/hintahalytys_kortti.dart';
 
 class LaskuriSivu extends StatefulWidget {
   const LaskuriSivu({super.key});
@@ -26,8 +28,11 @@ class LaskuriSivu extends StatefulWidget {
 class _LaskuriSivuState extends State<LaskuriSivu> {
   final LaiteVarasto _varasto = LaiteVarasto();
   final PorssisahkoPalvelu _porssiPalvelu = PorssisahkoPalvelu();
+  final HintahalytysPalvelu _hintahalytysPalvelu =
+      HintahalytysPalvelu();
 
   late final HinnanPaivitysPalvelu _hinnanPaivitysPalvelu;
+  late final Future<void> _hintahalytysAlustus;
 
   List<PorssisahkoHinta> _seuraavan24hHinnat = [];
   bool _ladataanPorssihintoja = false;
@@ -38,6 +43,9 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
 
   List<TallennettuLaite> _tallennetutLaitteet = [];
   bool _ladataan = true;
+
+  HintahalytysAsetukset _hintahalytysAsetukset =
+      const HintahalytysAsetukset();
 
   String _valittuLaite = 'Sauna';
   double _tehoW = 6000;
@@ -57,6 +65,8 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
       text: _hintaSntPerKwh.toStringAsFixed(2),
     );
 
+    _hintahalytysAlustus = _alustaHintahalytykset();
+
     _alustaLaitteet();
     _haeSeuraavan24hHinnat();
 
@@ -74,6 +84,63 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
     _tehoController.dispose();
     _hintaController.dispose();
     super.dispose();
+  }
+
+  Future<void> _alustaHintahalytykset() async {
+    try {
+      await _hintahalytysPalvelu.alusta();
+    } catch (e) {
+      debugPrint('Ilmoitusten alustus epäonnistui: $e');
+    }
+
+    try {
+      final asetukset =
+          await _hintahalytysPalvelu.haeAsetukset();
+
+      if (!mounted) return;
+
+      setState(() {
+        _hintahalytysAsetukset = asetukset;
+      });
+    } catch (e) {
+      debugPrint('Hintahälytysten asetusten lataus epäonnistui: $e');
+    }
+  }
+
+  Future<void> _paivitaHintahalytysAsetukset(
+    HintahalytysAsetukset asetukset,
+  ) async {
+    setState(() {
+      _hintahalytysAsetukset = asetukset;
+    });
+
+    try {
+      await _hintahalytysPalvelu.tallennaAsetukset(asetukset);
+    } catch (e) {
+      debugPrint('Hintahälytysten tallennus epäonnistui: $e');
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Hintahälytysten asetusten tallennus epäonnistui.',
+          ),
+        ),
+      );
+    }
+  }
+
+  Future<void> _tarkistaHintahalytykset(
+    List<PorssisahkoHinta> hinnat,
+  ) async {
+    try {
+      await _hintahalytysAlustus;
+
+      await _hintahalytysPalvelu.tarkistaHinta(hinnat);
+    } catch (e) {
+      debugPrint('Hintahälytyksen tarkistus epäonnistui: $e');
+    }
   }
 
   Future<void> _haeSeuraavan24hHinnat({
@@ -104,6 +171,8 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
           _porssihintaVirhe = null;
         }
       });
+
+      await _tarkistaHintahalytykset(hinnat);
     } catch (e) {
       if (!mounted) return;
 
@@ -486,6 +555,7 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
               yhteisKulutusKwh: _yhteisKulutusKwh,
               yhteisKustannusEuroa: _yhteisKustannusEuroa,
             ),
+
             const SizedBox(height: 16),
 
             Hintakalenteri24h(
@@ -496,6 +566,13 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
               ),
               tehoW: _tehoW,
               tunnit: _tunnitPaivassa,
+            ),
+
+            const SizedBox(height: 16),
+
+            HintahalytysKortti(
+              asetukset: _hintahalytysAsetukset,
+              onMuuta: _paivitaHintahalytysAsetukset,
             ),
 
             const SizedBox(height: 8),
