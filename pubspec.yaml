@@ -1,3 +1,4 @@
+
 name: sahkolaskuri
 description: Sähkölaitteiden kulutus- ja hintalaskuri.
 publish_to: 'none'
@@ -12,6 +13,7 @@ dependencies:
   shared_preferences: ^2.3.3
   http: ^1.2.2
   url_launcher: ^6.3.1
+  flutter_local_notifications: ^19.5.0
 
 dev_dependencies:
   flutter_test:
