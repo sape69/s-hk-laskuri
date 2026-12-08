@@ -39,6 +39,20 @@ class Hintakalenteri24h extends StatelessWidget {
     return '$alku–${_muotoileAika(hinta.paattyy)}';
   }
 
+  /// Tarkistaa, löytyykö hintalistasta huomisen hintajaksoja.
+  bool get _huomisenHinnatSaatavilla {
+    final nyt = DateTime.now();
+    final huomenna = DateTime(nyt.year, nyt.month, nyt.day + 1);
+
+    return hinnat.any((hinta) {
+      final paikallinenAlku = hinta.alkaa.toLocal();
+
+      return paikallinenAlku.year == huomenna.year &&
+          paikallinenAlku.month == huomenna.month &&
+          paikallinenAlku.day == huomenna.day;
+    });
+  }
+
   double get _keskihinta {
     if (hinnat.isEmpty) return 0;
 
@@ -85,6 +99,60 @@ class Hintakalenteri24h extends StatelessWidget {
     }
 
     return Theme.of(context).colorScheme.primary;
+  }
+
+  Widget _rakennaHuomisenHintojenIlmoitus(
+    BuildContext context,
+  ) {
+    if (_huomisenHinnatSaatavilla) {
+      return const SizedBox.shrink();
+    }
+
+    final vari = Theme.of(context).colorScheme.primary;
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: vari.withValues(alpha: 0.09),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: vari.withValues(alpha: 0.25),
+        ),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            Icons.schedule,
+            color: vari,
+            size: 23,
+          ),
+          const SizedBox(width: 10),
+          const Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Huomisen hinnat eivät ole vielä julkaistu',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                SizedBox(height: 4),
+                Text(
+                  'Uudet pörssisähkön hinnat julkaistaan '
+                  'yleensä noin klo 14. Sovellus tarkistaa '
+                  'hinnat automaattisesti klo 13.45–14.25 '
+                  'viiden minuutin välein.',
+                  style: TextStyle(fontSize: 12),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _rakennaYhteenveto(
@@ -221,6 +289,9 @@ class Hintakalenteri24h extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 12),
+
+            _rakennaHuomisenHintojenIlmoitus(context),
+
             if (ladataan && hinnat.isEmpty)
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: 22),
