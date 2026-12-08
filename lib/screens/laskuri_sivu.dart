@@ -18,6 +18,7 @@ import '../widgets/laskurin_saatimet.dart';
 import '../widgets/saasto_laskuri_kortti.dart';
 import '../widgets/hintahalytys_kortti.dart';
 import '../widgets/sovelluksen_valikko.dart';
+import 'porssisahko_sivu.dart';
 
 class LaskuriSivu extends StatefulWidget {
   const LaskuriSivu({super.key});
@@ -242,13 +243,38 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
   void _valitseValikosta(SovelluksenValikkoKohde kohde) {
     Navigator.of(context).pop();
 
+    if (kohde == SovelluksenValikkoKohde.etusivu) {
+      setState(() {
+        _valittuKohde = SovelluksenValikkoKohde.etusivu;
+      });
+      return;
+    }
+
+    if (kohde == SovelluksenValikkoKohde.porssisahko) {
+      setState(() {
+        _valittuKohde = kohde;
+      });
+
+      Navigator.of(context)
+          .push(
+        MaterialPageRoute(
+          builder: (_) => const PorssisahkoSivu(),
+        ),
+      )
+          .then((_) {
+        if (!mounted) return;
+
+        setState(() {
+          _valittuKohde = SovelluksenValikkoKohde.etusivu;
+        });
+      });
+
+      return;
+    }
+
     setState(() {
       _valittuKohde = kohde;
     });
-
-    if (kohde == SovelluksenValikkoKohde.etusivu) {
-      return;
-    }
 
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
