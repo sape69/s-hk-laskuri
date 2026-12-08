@@ -7,6 +7,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
       - uses: actions/checkout@v5
 
@@ -43,6 +44,68 @@ jobs:
           print("INTERNET-käyttöoikeus tarkistettu.")
           PY
 
+      - name: Ota Android desugaring käyttöön
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          kts = Path("android/app/build.gradle.kts")
+          groovy = Path("android/app/build.gradle")
+
+          if kts.exists():
+              path = kts
+              content = path.read_text()
+
+              if "isCoreLibraryDesugaringEnabled = true" not in content:
+                  if "compileOptions {" not in content:
+                      raise SystemExit("compileOptions-lohkoa ei löytynyt.")
+
+                  content = content.replace(
+                      "compileOptions {",
+                      "compileOptions {\n        isCoreLibraryDesugaringEnabled = true",
+                      1
+                  )
+
+              if "desugar_jdk_libs" not in content:
+                  if "dependencies {" not in content:
+                      content += '\n\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n}\n'
+                  else:
+                      content = content.replace(
+                          "dependencies {",
+                          'dependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")',
+                          1
+                      )
+
+          elif groovy.exists():
+              path = groovy
+              content = path.read_text()
+
+              if "coreLibraryDesugaringEnabled true" not in content:
+                  if "compileOptions {" not in content:
+                      raise SystemExit("compileOptions-lohkoa ei löytynyt.")
+
+                  content = content.replace(
+                      "compileOptions {",
+                      "compileOptions {\n        coreLibraryDesugaringEnabled true",
+                      1
+                  )
+
+              if "desugar_jdk_libs" not in content:
+                  if "dependencies {" not in content:
+                      content += "\n\ndependencies {\n    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'\n}\n"
+                  else:
+                      content = content.replace(
+                          "dependencies {",
+                          "dependencies {\n    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'",
+                          1
+                      )
+          else:
+              raise SystemExit("Androidin build.gradle-tiedostoa ei löytynyt.")
+
+          path.write_text(content)
+          print("Core library desugaring otettu käyttöön.")
+          PY
+
       - name: Pura keystore ja luo key.properties
         run: |
           echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 --decode > android/app/upload-keystore.jks
@@ -55,12 +118,16 @@ jobs:
 
       - name: Ota release-allekirjoitus käyttöön build.gradle.kts-tiedostossa
         run: |
-          python3 -c '
+          python3 - <<'PY'
           import pathlib
+
           p = pathlib.Path("android/app/build.gradle.kts")
+
           if not p.exists():
               p = pathlib.Path("android/app/build.gradle")
+
           txt = p.read_text()
+
           sign_cfg = """
           import java.util.Properties
           import java.io.FileInputStream
@@ -70,19 +137,41 @@ jobs:
               keystoreProperties.load(FileInputStream(keystorePropertiesFile))
           }
           """
+
           if "build.gradle.kts" in p.name:
-              txt = sign_cfg + txt.replace(
-                  "signingConfig = signingConfigs.getByName(\"debug\")",
-                  """signingConfigs.create("release") {
-                      keyAlias = keystoreProperties.getProperty("keyAlias")
-                      keyPassword = keystoreProperties.getProperty("keyPassword")
-                      storeFile = file(keystoreProperties.getProperty("storeFile"))
-                      storePassword = keystoreProperties.getProperty("storePassword")
-                  }
-                  signingConfig = signingConfigs.getByName("release")"""
-              )
+              if 'signingConfigs.create("release")' not in txt:
+                  txt = sign_cfg + txt.replace(
+                      'signingConfig = signingConfigs.getByName("debug")',
+                      """signingConfigs.create("release") {
+                          keyAlias = keystoreProperties.getProperty("keyAlias")
+                          keyPassword = keystoreProperties.getProperty("keyPassword")
+                          storeFile = file(keystoreProperties.getProperty("storeFile"))
+                          storePassword = keystoreProperties.getProperty("storePassword")
+                      }
+                      signingConfig = signingConfigs.getByName("release")"""
+                  )
+          else:
+              if "signingConfigs.create" not in txt:
+                  groovy_sign_cfg = """
+          def keystoreProperties = new Properties()
+          def keystorePropertiesFile = rootProject.file("key.properties")
+          if (keystorePropertiesFile.exists()) {
+              keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
+          }
+          """
+                  txt = groovy_sign_cfg + txt.replace(
+                      "signingConfig signingConfigs.debug",
+                      """signingConfig signingConfigs.create("release") {
+                          keyAlias keystoreProperties["keyAlias"]
+                          keyPassword keystoreProperties["keyPassword"]
+                          storeFile file(keystoreProperties["storeFile"])
+                          storePassword keystoreProperties["storePassword"]
+                      }"""
+                  )
+
           p.write_text(txt)
-          '
+          print("Release-allekirjoitus tarkistettu.")
+          PY
 
       - name: Hae paketit ja käännä APK + AAB
         run: |
