@@ -2,18 +2,23 @@
 import 'package:flutter/material.dart';
 
 import '../services/porssisahko_palvelu.dart';
+import '../services/saasto_laskenta_palvelu.dart';
 
-/// Seuraavan 24 tunnin pörssisähkön hintakalenteri värikartalla.
+/// Seuraavan 24 tunnin pörssisähkön hintakalenteri.
 class Hintakalenteri24h extends StatelessWidget {
   final List<PorssisahkoHinta> hinnat;
   final bool ladataan;
   final VoidCallback? onPaivita;
+  final double tehoW;
+  final double tunnit;
 
   const Hintakalenteri24h({
     super.key,
     required this.hinnat,
     this.ladataan = false,
     this.onPaivita,
+    this.tehoW = 0,
+    this.tunnit = 0,
   });
 
   String _muotoileHinta(double hinta) {
@@ -71,6 +76,27 @@ class Hintakalenteri24h extends StatelessWidget {
     return jarjestetyt.take(3).toList();
   }
 
+  SaastoLaskentaTulos? get _parasKayttojakso {
+    if (tehoW <= 0 || tunnit <= 0 || hinnat.isEmpty) {
+      return null;
+    }
+
+    return SaastoLaskentaPalvelu.laske(
+      hinnat: hinnat,
+      tehoW: tehoW,
+      tunnit: tunnit,
+    );
+  }
+
+  bool _onParasKayttojakso(PorssisahkoHinta hinta) {
+    final paras = _parasKayttojakso;
+    if (paras == null) return false;
+
+    // Tarkistetaan, osuuko hintajakso suositeltuun käyttöaikaan.
+    return hinta.alkaa.isBefore(paras.halvinPaattyy) &&
+        hinta.paattyy.isAfter(paras.halvinAlkaa);
+  }
+
   bool _onKolmenHalvimmanJoukossa(
     PorssisahkoHinta hinta,
   ) {
@@ -81,16 +107,10 @@ class Hintakalenteri24h extends StatelessWidget {
     );
   }
 
-  /// Vihreä tarkoittaa halpaa, keltainen keskihintaista
-  /// ja punainen kallista sähköä.
   Color _hinnanVari(
     BuildContext context,
     PorssisahkoHinta hinta,
   ) {
-    if (hinnat.length == 1) {
-      return Colors.green;
-    }
-
     if (_onKolmenHalvimmanJoukossa(hinta) ||
         hinta.hintaSntKwh < _keskihinta * 0.9) {
       return Colors.green;
@@ -101,14 +121,6 @@ class Hintakalenteri24h extends StatelessWidget {
     }
 
     return Colors.amber.shade700;
-  }
-
-  Color _taustavari(
-    BuildContext context,
-    PorssisahkoHinta hinta,
-  ) {
-    final vari = _hinnanVari(context, hinta);
-    return vari.withValues(alpha: 0.16);
   }
 
   Widget _rakennaHuomisenHintojenIlmoitus(
@@ -226,7 +238,73 @@ class Hintakalenteri24h extends StatelessWidget {
     );
   }
 
-  /// Graafinen värikartta kaikista saatavilla olevista hintajaksoista.
+  Widget _rakennaParasKayttojakso(BuildContext context) {
+    final paras = _parasKayttojakso;
+
+    if (paras == null) {
+      return const SizedBox.shrink();
+    }
+
+    final vari = Colors.green.shade700;
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.all(13),
+      decoration: BoxDecoration(
+        color: Colors.green.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: vari,
+          width: 1.5,
+        ),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            Icons.bolt,
+            color: vari,
+            size: 27,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Paras käyttöaika valitulle laitteelle',
+                  style: TextStyle(
+                    color: vari,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 5),
+                Text(
+                  '${_muotoileAika(paras.halvinAlkaa)}–'
+                  '${_muotoileAika(paras.halvinPaattyy)}',
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Keskihinta ${_muotoileHinta(paras.halvinHintaSntKwh)}',
+                  style: const TextStyle(fontSize: 12),
+                ),
+                Text(
+                  'Vihreällä reunuksella merkityt jaksot '
+                  'kuuluvat tähän käyttöaikaan.',
+                  style: const TextStyle(fontSize: 11),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _rakennaVariKartta(BuildContext context) {
     final jarjestetyt = [...hinnat]
       ..sort((a, b) => a.alkaa.compareTo(b.alkaa));
@@ -252,58 +330,73 @@ class Hintakalenteri24h extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               for (final hinta in jarjestetyt)
-                Container(
-                  width: 58,
-                  margin: const EdgeInsets.only(right: 5),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 3,
-                    vertical: 8,
-                  ),
-                  decoration: BoxDecoration(
-                    color: _taustavari(context, hinta),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                      color: _hinnanVari(context, hinta)
-                          .withValues(alpha: 0.55),
-                    ),
-                  ),
-                  child: Column(
-                    children: [
-                      Text(
-                        _muotoileAika(hinta.alkaa),
-                        style: const TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
+                Builder(
+                  builder: (context) {
+                    final vari = _hinnanVari(context, hinta);
+                    final paras = _onParasKayttojakso(hinta);
+
+                    return Container(
+                      width: 58,
+                      margin: const EdgeInsets.only(right: 5),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 3,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: vari.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: paras ? Colors.green.shade900 : vari,
+                          width: paras ? 2.5 : 1,
                         ),
                       ),
-                      const SizedBox(height: 7),
-                      Container(
-                        width: 28,
-                        height: 28,
-                        decoration: BoxDecoration(
-                          color: _hinnanVari(context, hinta),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Icon(
-                          _hinnanVari(context, hinta) == Colors.green
-                              ? Icons.south
-                              : _hinnanVari(context, hinta) == Colors.red
-                                  ? Icons.north
-                                  : Icons.remove,
-                          color: Colors.white,
-                          size: 17,
-                        ),
+                      child: Column(
+                        children: [
+                          if (paras)
+                            Icon(
+                              Icons.bolt,
+                              size: 13,
+                              color: Colors.green.shade900,
+                            )
+                          else
+                            const SizedBox(height: 13),
+                          Text(
+                            _muotoileAika(hinta.alkaa),
+                            style: const TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          const SizedBox(height: 7),
+                          Container(
+                            width: 28,
+                            height: 28,
+                            decoration: BoxDecoration(
+                              color: vari,
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Icon(
+                              vari == Colors.green
+                                  ? Icons.south
+                                  : vari == Colors.red
+                                      ? Icons.north
+                                      : Icons.remove,
+                              color: Colors.white,
+                              size: 17,
+                            ),
+                          ),
+                          const SizedBox(height: 7),
+                          Text(
+                            hinta.hintaSntKwh.toStringAsFixed(1),
+                            style: const TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 7),
-                      Text(
-                        hinta.hintaSntKwh.toStringAsFixed(1),
-                        style: const TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ],
-                  ),
+                    );
+                  },
                 ),
             ],
           ),
@@ -318,6 +411,7 @@ class Hintakalenteri24h extends StatelessWidget {
     BuildContext context,
     PorssisahkoHinta hinta,
   ) {
+    final paras = _onParasKayttojakso(hinta);
     final halpa = _onKolmenHalvimmanJoukossa(hinta);
     final vari = _hinnanVari(context, hinta);
 
@@ -325,17 +419,26 @@ class Hintakalenteri24h extends StatelessWidget {
       dense: true,
       contentPadding: const EdgeInsets.symmetric(horizontal: 8),
       leading: Icon(
-        halpa ? Icons.star : Icons.access_time,
-        color: vari,
+        paras
+            ? Icons.bolt
+            : halpa
+                ? Icons.star
+                : Icons.access_time,
+        color: paras ? Colors.green.shade900 : vari,
         size: 21,
       ),
       title: Text(_muotoileJakso(hinta)),
-      subtitle: halpa
+      subtitle: paras
           ? const Text(
-              'Yksi kolmesta halvimmasta jaksosta',
+              'Valitun laitteen suositeltu käyttöjakso',
               style: TextStyle(color: Colors.green),
             )
-          : null,
+          : halpa
+              ? const Text(
+                  'Yksi kolmesta halvimmasta jaksosta',
+                  style: TextStyle(color: Colors.green),
+                )
+              : null,
       trailing: Text(
         _muotoileHinta(hinta.hintaSntKwh),
         style: TextStyle(
@@ -468,7 +571,9 @@ class Hintakalenteri24h extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 18),
+
+              _rakennaParasKayttojakso(context),
 
               _rakennaVariKartta(context),
 
@@ -515,8 +620,8 @@ class Hintakalenteri24h extends StatelessWidget {
             const Divider(height: 24),
             const Text(
               'Värit määräytyvät saatavilla olevien hintojen '
-              'keskihinnan perusteella. Kolme halvinta jaksoa '
-              'näytetään aina vihreällä.',
+              'keskihinnan perusteella. Vihreällä reunuksella '
+              'näytetään valitun laitteen edullisin käyttöjakso.',
               style: TextStyle(fontSize: 11),
               textAlign: TextAlign.center,
             ),
