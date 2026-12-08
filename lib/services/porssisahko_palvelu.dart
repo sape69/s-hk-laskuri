@@ -163,6 +163,75 @@ class PorssisahkoPalvelu {
     );
   }
 
+  /// Hakee eilisen, tämän päivän ja huomisen julkaistut hinnat.
+  ///
+  /// Huomisen hinnat voivat puuttua ennen niiden julkaisua.
+  /// Palauttaa kaikki löytyneet hintajaksot aikajärjestyksessä.
+  Future<List<PorssisahkoHinta>> haeKolmenPaivanHinnat({
+    bool ohitaValimuisti = false,
+  }) async {
+    final nyt = DateTime.now();
+
+    final eilen = DateTime(
+      nyt.year,
+      nyt.month,
+      nyt.day - 1,
+    );
+
+    final eilenPaivamaara =
+        '${eilen.year}-'
+        '${eilen.month.toString().padLeft(2, '0')}-'
+        '${eilen.day.toString().padLeft(2, '0')}';
+
+    final kaikkiHinnat = <PorssisahkoHinta>[];
+
+    // Eilinen haetaan päivämäärän perusteella.
+    try {
+      final eilinenPaiva = await _haePaivanHinnat(
+        '$eilenPaivamaara.json',
+        ohitaValimuisti: ohitaValimuisti,
+      );
+
+      if (eilinenPaiva != null) {
+        kaikkiHinnat.addAll(eilinenPaiva.hinnat);
+      }
+    } catch (e) {
+      // Yhden päivän virhe ei estä muiden päivien näyttämistä.
+    }
+
+    // Tämän päivän hinnat.
+    try {
+      final tamanPaivanHinnat = await haeTamanPaivanHinnat(
+        ohitaValimuisti: ohitaValimuisti,
+      );
+
+      kaikkiHinnat.addAll(tamanPaivanHinnat.hinnat);
+    } catch (e) {
+      throw PorssisahkoVirhe(
+        'Tämän päivän hintojen hakeminen epäonnistui: $e',
+      );
+    }
+
+    // Huomisen hinnat lisätään, jos ne on jo julkaistu.
+    try {
+      final huomisenPaiva = await haeHuomisenHinnat(
+        ohitaValimuisti: ohitaValimuisti,
+      );
+
+      if (huomisenPaiva != null) {
+        kaikkiHinnat.addAll(huomisenPaiva.hinnat);
+      }
+    } catch (e) {
+      // Huomisen hinnat eivät ole aina vielä saatavilla.
+    }
+
+    kaikkiHinnat.sort(
+      (a, b) => a.alkaa.compareTo(b.alkaa),
+    );
+
+    return kaikkiHinnat;
+  }
+
   /// Hakee kuluvasta hetkestä seuraavan 24 tunnin hintajaksot.
   ///
   /// Yhdistää tämän päivän ja huomisen julkaistut hinnat.
