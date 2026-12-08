@@ -14,6 +14,7 @@ import '../widgets/24h_hintakalenteri.dart';
 import '../widgets/laitevalitsin.dart';
 import '../widgets/laite_lista.dart';
 import '../widgets/laskurin_saatimet.dart';
+import '../widgets/saasto_laskuri_kortti.dart';
 
 class LaskuriSivu extends StatefulWidget {
   const LaskuriSivu({super.key});
@@ -130,18 +131,15 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
 
       if (!mounted) return false;
 
-      // Päivitetään samalla näkyvä 24 tunnin hintakalenteri.
       await _haeSeuraavan24hHinnat(
         ohitaValimuisti: true,
       );
 
       if (!mounted) return false;
 
-      // Tarkistus päättyy vasta, kun huomisen hinnat löytyvät.
       return huomisenHinnat != null &&
           huomisenHinnat.hinnat.isNotEmpty;
     } catch (_) {
-      // Verkkovirheen jälkeen ajastin yrittää uudelleen.
       return false;
     }
   }
@@ -541,6 +539,14 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
               hintaController: _hintaController,
               onHintaChanged: _kasitteleHintaSyote,
               onHintaAsetettu: _asetaHinta,
+            ),
+
+            const SizedBox(height: 16),
+
+            SaastoLaskuriKortti(
+              hinnat: _seuraavan24hHinnat,
+              tehoW: _tehoW,
+              tunnit: _tunnitPaivassa,
             ),
 
             const SizedBox(height: 18),
