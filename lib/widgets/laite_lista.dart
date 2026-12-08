@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../models/tallennettu_laite.dart';
 
-/// Näyttää tallennetut laitteet ja niiden hallintatoiminnot.
+/// Näyttää tallennetut laitteet avattavassa osiossa.
 class LaiteLista extends StatelessWidget {
   final List<TallennettuLaite> laitteet;
   final bool ladataan;
@@ -27,42 +27,34 @@ class LaiteLista extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(
-              'Tallennetut laitteet',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
-            ),
-            if (laitteet.isNotEmpty)
-              TextButton.icon(
-                onPressed: onTyhjenna,
-                icon: const Icon(
-                  Icons.delete_sweep_outlined,
-                  size: 18,
-                ),
-                label: const Text('Tyhjennä lista'),
-              ),
-          ],
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: ExpansionTile(
+        initiallyExpanded: false,
+        leading: const Icon(Icons.devices_other),
+        title: Text(
+          'TALLENNETUT LAITTEET (${laitteet.length})',
+          style: const TextStyle(
+            fontWeight: FontWeight.bold,
+          ),
         ),
-        const SizedBox(height: 8),
-
-        if (ladataan)
-          const Padding(
-            padding: EdgeInsets.all(16),
-            child: Center(
-              child: CircularProgressIndicator(),
-            ),
-          )
-        else if (laitteet.isEmpty)
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
+        subtitle: Text(
+          ladataan
+              ? 'Ladataan laitteita...'
+              : '${laitteet.length} tallennettua laitetta',
+        ),
+        childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+        children: [
+          if (ladataan)
+            const Padding(
+              padding: EdgeInsets.all(20),
+              child: Center(
+                child: CircularProgressIndicator(),
+              ),
+            )
+          else if (laitteet.isEmpty)
+            Padding(
+              padding: const EdgeInsets.all(8),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -78,53 +70,65 @@ class LaiteLista extends StatelessWidget {
                   ),
                 ],
               ),
+            )
+          else ...[
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                onPressed: onTyhjenna,
+                icon: const Icon(
+                  Icons.delete_sweep_outlined,
+                  size: 18,
+                ),
+                label: const Text('Tyhjennä lista'),
+              ),
             ),
-          )
-        else
-          ...laitteet.map((laite) {
-            final kulutus = laite.kulutusKwh(kerroin);
-            final hinta = laite.kustannusEuroa(kerroin);
+            ...laitteet.map((laite) {
+              final kulutus = laite.kulutusKwh(kerroin);
+              final hinta = laite.kustannusEuroa(kerroin);
 
-            return Card(
-              margin: const EdgeInsets.only(bottom: 8),
-              child: ListTile(
-                title: Text(
-                  '${laite.nimi} '
-                  '(${laite.tehoW.toStringAsFixed(0)} W)',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w600,
+              return Card(
+                margin: const EdgeInsets.only(bottom: 8),
+                child: ListTile(
+                  title: Text(
+                    '${laite.nimi} '
+                    '(${laite.tehoW.toStringAsFixed(0)} W)',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  subtitle: Text(
+                    '${laite.tunnitPaivassa.toStringAsFixed(1)} h/pv '
+                    '• ${laite.hintaSntPerKwh.toStringAsFixed(2)} snt/kWh '
+                    '• ${kulutus.toStringAsFixed(2)} kWh',
+                  ),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        '${hinta.toStringAsFixed(2)} €',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.edit_outlined),
+                        onPressed: () => onMuokkaa(laite),
+                        tooltip: 'Muokkaa',
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.delete_outline),
+                        onPressed: () => onPoista(laite.id),
+                        tooltip: 'Poista',
+                      ),
+                    ],
                   ),
                 ),
-                subtitle: Text(
-                  '${laite.tunnitPaivassa.toStringAsFixed(1)} h/pv '
-                  '• ${laite.hintaSntPerKwh.toStringAsFixed(2)} snt/kWh '
-                  '• ${kulutus.toStringAsFixed(2)} kWh',
-                ),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      '${hinta.toStringAsFixed(2)} €',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.edit_outlined),
-                      onPressed: () => onMuokkaa(laite),
-                      tooltip: 'Muokkaa',
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.delete_outline),
-                      onPressed: () => onPoista(laite.id),
-                      tooltip: 'Poista',
-                    ),
-                  ],
-                ),
-              ),
-            );
-          }),
-      ],
+              );
+            }),
+          ],
+        ],
+      ),
     );
   }
 }
