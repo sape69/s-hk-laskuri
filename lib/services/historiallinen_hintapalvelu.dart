@@ -52,7 +52,8 @@ class HistoriallinenHintaPalvelu {
       );
     }
 
-    final avain = '$vuosi-${kuukausi.toString().padLeft(2, '0')}';
+    final avain =
+        '$vuosi-${kuukausi.toString().padLeft(2, '0')}';
 
     if (!ohitaValimuisti) {
       final merkinta = _valimuisti[avain];
@@ -89,7 +90,7 @@ class HistoriallinenHintaPalvelu {
         );
       }
 
-      _valimuisti[avain] = _HistoriallinenValimuisti(
+      _valimuistin[avain] = _HistoriallinenValimuisti(
         hinnat: hinnat,
         haettu: DateTime.now(),
       );
@@ -225,24 +226,38 @@ class HistoriallinenHintaPalvelu {
     }
   }
 
-  /// Lukee API:n vastauksen eri mahdolliset listarakenteet.
+  /// Lukee API:n vastauksen.
+  ///
+  /// API voi palauttaa joko yksittäisen päivän olion,
+  /// listan päiväolioita tai listan sisältävän kääreolion.
   List<HistoriallinenPaivahinta> _kasitteleVastaus(
     dynamic decoded, {
     required int vuosi,
     required int kuukausi,
   }) {
-    dynamic rawList = decoded;
+    dynamic rawList;
 
-    if (decoded is Map<String, dynamic>) {
-      rawList = decoded['hinnat'] ??
-          decoded['paivat'] ??
-          decoded['data'] ??
-          decoded['tulokset'];
+    if (decoded is List) {
+      rawList = decoded;
+    } else if (decoded is Map) {
+      final json = Map<String, dynamic>.from(decoded);
+
+      // Yksittäisen päivän vastaus.
+      if (json.containsKey('paiva') &&
+          json.containsKey('keskihinta')) {
+        rawList = [json];
+      } else {
+        // Mahdollinen lista sisältävä vastaus.
+        rawList = json['data'] ??
+            json['paivat'] ??
+            json['tulokset'] ??
+            json['hinnat'];
+      }
     }
 
     if (rawList is! List) {
       throw const FormatException(
-        'Palvelimen vastaus ei sisällä päiväkohtaista listaa.',
+        'Palvelimen vastauksesta ei löytynyt päiväkohtaista listaa.',
       );
     }
 
@@ -254,6 +269,13 @@ class HistoriallinenHintaPalvelu {
       }
 
       final json = Map<String, dynamic>.from(item);
+
+      // Varmistetaan, että käytetään Suomen hinta-aluetta.
+      final alue = json['alue']?.toString();
+
+      if (alue != null && alue != 'FI') {
+        continue;
+      }
 
       final paivamaaraArvo =
           json['paiva'] ??
@@ -267,7 +289,15 @@ class HistoriallinenHintaPalvelu {
           json['average'] ??
           json['price'];
 
-      if (paivamaaraArvo == null || hintaArvo is! num) {
+      if (paivamaaraArvo == null || hintaArvo == null) {
+        continue;
+      }
+
+      final hinta = hintaArvo is num
+          ? hintaArvo.toDouble()
+          : double.tryParse(hintaArvo.toString());
+
+      if (hinta == null) {
         continue;
       }
 
@@ -284,7 +314,7 @@ class HistoriallinenHintaPalvelu {
       tulos.add(
         HistoriallinenPaivahinta(
           paivamaara: paivamaara,
-          keskihintaSntKwh: hintaArvo.toDouble(),
+          keskihintaSntKwh: hinta,
         ),
       );
     }
