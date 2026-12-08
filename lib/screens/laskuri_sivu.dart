@@ -494,6 +494,8 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
               onPaivita: () => _haeSeuraavan24hHinnat(
                 ohitaValimuisti: true,
               ),
+              tehoW: _tehoW,
+              tunnit: _tunnitPaivassa,
             ),
 
             const SizedBox(height: 8),
