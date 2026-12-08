@@ -3,8 +3,8 @@ import 'dart:async';
 
 /// Huolehtii huomisen pörssisähkön automaattisesta tarkistamisesta.
 ///
-/// Tarkistus alkaa klo 13.00 ja jatkuu viiden minuutin välein,
-/// kunnes huomisen hinnat on saatu onnistuneesti.
+/// Tarkistus alkaa klo 13.45 ja jatkuu viiden minuutin välein
+/// klo 14.15 asti tai kunnes huomisen hinnat löytyvät.
 class HinnanPaivitysPalvelu {
   final Future<bool> Function() paivita;
 
@@ -25,7 +25,7 @@ class HinnanPaivitysPalvelu {
       (_) => _tarkista(),
     );
 
-    // Tarkistetaan myös heti, jos kello on jo yli 13.00.
+    // Tarkistetaan heti, jos sovellus avataan tarkistusajan aikana.
     _tarkista();
   }
 
@@ -35,8 +35,17 @@ class HinnanPaivitysPalvelu {
     final nyt = DateTime.now();
     final minuutit = nyt.hour * 60 + nyt.minute;
 
-    // Huomisen hintoja ei yleensä julkaista ennen iltapäivää.
-    if (minuutit < 13 * 60) return;
+    const aloitus = 13 * 60 + 45;
+    const lopetus = 14 * 60 + 15;
+
+    // Odotetaan tarkistusajan alkamista.
+    if (minuutit < aloitus) return;
+
+    // Tarkistusikkuna on päättynyt.
+    if (minuutit > lopetus) {
+      pysayta();
+      return;
+    }
 
     _haetaan = true;
 
@@ -48,7 +57,7 @@ class HinnanPaivitysPalvelu {
         pysayta();
       }
     } catch (_) {
-      // Virheen jälkeen yritetään uudelleen seuraavalla kierroksella.
+      // Virheen jälkeen yritetään uudelleen viiden minuutin kuluttua.
     } finally {
       _haetaan = false;
     }
