@@ -17,6 +17,28 @@ class HintahalytysKortti extends StatelessWidget {
     return arvo.toStringAsFixed(2).replaceAll('.', ',');
   }
 
+  String get _tilateksti {
+    final tilat = <String>[];
+
+    if (asetukset.alleKaytossa) {
+      tilat.add(
+        'Halpa alle ${_muotoileHinta(asetukset.alleRaja)} snt/kWh',
+      );
+    } else {
+      tilat.add('Halpahälytys pois');
+    }
+
+    if (asetukset.yliKaytossa) {
+      tilat.add(
+        'Kallis yli ${_muotoileHinta(asetukset.yliRaja)} snt/kWh',
+      );
+    } else {
+      tilat.add('Kallishälytys pois');
+    }
+
+    return tilat.join(' • ');
+  }
+
   @override
   Widget build(BuildContext context) {
     final vari = Theme.of(context).colorScheme;
@@ -24,37 +46,52 @@ class HintahalytysKortti extends StatelessWidget {
     return Card(
       elevation: 1,
       clipBehavior: Clip.antiAlias,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Icon(
-                  Icons.notifications_active_outlined,
-                  color: vari.primary,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    'Hintahälytykset',
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                ),
-              ],
+      child: Theme(
+        data: Theme.of(context).copyWith(
+          dividerColor: Colors.transparent,
+        ),
+        child: ExpansionTile(
+          initiallyExpanded: false,
+          tilePadding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 8,
+          ),
+          childrenPadding: const EdgeInsets.fromLTRB(
+            16,
+            0,
+            16,
+            16,
+          ),
+          leading: Icon(
+            Icons.notifications_active_outlined,
+            color: vari.primary,
+            size: 28,
+          ),
+          title: const Text(
+            'HINTAHÄLYTYKSET',
+            style: TextStyle(
+              fontWeight: FontWeight.bold,
+              letterSpacing: 0.4,
             ),
-
+          ),
+          subtitle: Text(
+            _tilateksti,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+          children: [
+            const Divider(height: 1),
             const SizedBox(height: 8),
 
-            Text(
-              'Saat puhelimeesi ilmoituksen, kun sähkön hinta '
-              'alittaa tai ylittää asettamasi rajan.',
-              style: Theme.of(context).textTheme.bodySmall,
+            const Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                'Saat puhelimeesi ilmoituksen, kun sähkön hinta '
+                'alittaa tai ylittää asettamasi rajan.',
+              ),
             ),
 
-            const SizedBox(height: 16),
-            const Divider(),
+            const SizedBox(height: 12),
 
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
@@ -79,7 +116,7 @@ class HintahalytysKortti extends StatelessWidget {
               },
             ),
 
-            if (asetukset.alleKaytossa) ...[
+            if (asetukset.alleKaytossa)
               Padding(
                 padding: const EdgeInsets.only(
                   left: 48,
@@ -113,7 +150,6 @@ class HintahalytysKortti extends StatelessWidget {
                   ],
                 ),
               ),
-            ],
 
             const Divider(),
 
@@ -140,7 +176,7 @@ class HintahalytysKortti extends StatelessWidget {
               },
             ),
 
-            if (asetukset.yliKaytossa) ...[
+            if (asetukset.yliKaytossa)
               Padding(
                 padding: const EdgeInsets.only(
                   left: 48,
@@ -174,7 +210,6 @@ class HintahalytysKortti extends StatelessWidget {
                   ],
                 ),
               ),
-            ],
 
             const SizedBox(height: 8),
 
