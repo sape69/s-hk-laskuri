@@ -10,7 +10,7 @@ import '../services/hinnan_paivitys_palvelu.dart';
 import '../services/laskenta_palvelu.dart';
 import '../widgets/laite_muokkaus_dialogi.dart';
 import '../widgets/tulos_kortti.dart';
-import '../widgets/porssisahko_kortti.dart';
+import '../widgets/24h_hintakalenteri.dart';
 import '../widgets/laitevalitsin.dart';
 import '../widgets/laite_lista.dart';
 import '../widgets/laskurin_saatimet.dart';
@@ -28,7 +28,7 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
 
   late final HinnanPaivitysPalvelu _hinnanPaivitysPalvelu;
 
-  PorssisahkoPaiva? _huomisenHinnat;
+  List<PorssisahkoHinta> _seuraavan24hHinnat = [];
   bool _ladataanPorssihintoja = false;
   String? _porssihintaVirhe;
 
@@ -57,7 +57,7 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
     );
 
     _alustaLaitteet();
-    _haeHuomisenHinnat();
+    _haeSeuraavan24hHinnat();
 
     _hinnanPaivitysPalvelu = HinnanPaivitysPalvelu(
       paivita: _paivitaAutomaattisesti,
@@ -75,7 +75,7 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
     super.dispose();
   }
 
-  Future<void> _haeHuomisenHinnat({
+  Future<void> _haeSeuraavan24hHinnat({
     bool ohitaValimuisti = false,
   }) async {
     if (_ladataanPorssihintoja) return;
@@ -86,19 +86,19 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
     });
 
     try {
-      final paiva = await _porssiPalvelu.haeHuomisenHinnat(
+      final hinnat = await _porssiPalvelu.haeSeuraavan24hHinnat(
         ohitaValimuisti: ohitaValimuisti,
       );
 
       if (!mounted) return;
 
       setState(() {
-        _huomisenHinnat = paiva;
+        _seuraavan24hHinnat = hinnat;
         _ladataanPorssihintoja = false;
 
-        if (paiva == null) {
+        if (hinnat.isEmpty) {
           _porssihintaVirhe =
-              'Huomisen hinnat eivät ole vielä julkaistu.';
+              'Seuraavan 24 tunnin hintatietoja ei ole saatavilla.';
         } else {
           _porssihintaVirhe = null;
         }
@@ -109,8 +109,8 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
       setState(() {
         _ladataanPorssihintoja = false;
         _porssihintaVirhe =
-            'Hintojen hakeminen epäonnistui. Tarkista internetyhteys '
-            'tai yritä myöhemmin uudelleen.';
+            'Hintojen hakeminen epäonnistui. '
+            'Tarkista internetyhteys tai yritä myöhemmin uudelleen.';
       });
     }
   }
@@ -118,19 +118,25 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
   Future<bool> _paivitaAutomaattisesti() async {
     if (!mounted) return false;
 
-    if (_huomisenHinnat != null) return true;
+    if (_seuraavan24hHinnat.isNotEmpty) {
+      final nyt = DateTime.now();
 
-    await _haeHuomisenHinnat(
+      final vanhentuneita = _seuraavan24hHinnat.every(
+        (hinta) => !hinta.paattyy.isAfter(nyt),
+      );
+
+      if (!vanhentuneita) return true;
+    }
+
+    await _haeSeuraavan24hHinnat(
       ohitaValimuisti: true,
     );
 
-    return mounted && _huomisenHinnat != null;
+    return mounted && _seuraavan24hHinnat.isNotEmpty;
   }
 
-  Future<void> _avaaHintalahde(String url) async {
-    final uri = Uri.tryParse(url);
-
-    if (uri == null) return;
+  Future<void> _avaaHintalahde() async {
+    final uri = Uri.parse('https://spotwatts.com/fi/fi');
 
     try {
       final avattu = await launchUrl(
@@ -473,16 +479,35 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
             ),
             const SizedBox(height: 16),
 
-            PorssisahkoKortti(
-              paiva: _huomisenHinnat,
+            Hintakalenteri24h(
+              hinnat: _seuraavan24hHinnat,
               ladataan: _ladataanPorssihintoja,
-              virhe: _porssihintaVirhe,
-              onPaivita: () => _haeHuomisenHinnat(
+              onPaivita: () => _haeSeuraavan24hHinnat(
                 ohitaValimuisti: true,
               ),
-              onAvaaLahde: () => _avaaHintalahde(
-                _huomisenHinnat?.lahdeUrl ??
-                    'https://spotwatts.com/fi/fi',
+            ),
+
+            const SizedBox(height: 8),
+
+            if (_porssihintaVirhe != null &&
+                _seuraavan24hHinnat.isEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Text(
+                  _porssihintaVirhe!,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.error,
+                    fontSize: 12,
+                  ),
+                ),
+              ),
+
+            Center(
+              child: TextButton.icon(
+                onPressed: _avaaHintalahde,
+                icon: const Icon(Icons.open_in_new, size: 16),
+                label: const Text('Avaa Spotwatts-hintapalvelu'),
               ),
             ),
 
