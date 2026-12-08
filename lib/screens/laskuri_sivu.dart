@@ -543,21 +543,6 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            TulosKortti(
-              aikavaliTeksti: _aikavaliTeksti,
-              valittuLaite: _valittuLaite,
-              tehoW: _tehoW,
-              tunnitPaivassa: _tunnitPaivassa,
-              hintaSntPerKwh: _hintaSntPerKwh,
-              nykyinenKulutusKwh: _nykyinenKulutusKwh,
-              nykyinenKustannusEuroa: _nykyinenKustannusEuroa,
-              laitteidenMaara: _tallennetutLaitteet.length,
-              yhteisKulutusKwh: _yhteisKulutusKwh,
-              yhteisKustannusEuroa: _yhteisKustannusEuroa,
-            ),
-
-            const SizedBox(height: 16),
-
             Hintakalenteri24h(
               hinnat: _seuraavan24hHinnat,
               ladataan: _ladataanPorssihintoja,
@@ -618,6 +603,22 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
               hintaController: _hintaController,
               onHintaChanged: _kasitteleHintaSyote,
               onHintaAsetettu: _asetaHinta,
+            ),
+
+            const SizedBox(height: 16),
+
+            // Laskennan tulos näytetään heti syöttökenttien alla.
+            TulosKortti(
+              aikavaliTeksti: _aikavaliTeksti,
+              valittuLaite: _valittuLaite,
+              tehoW: _tehoW,
+              tunnitPaivassa: _tunnitPaivassa,
+              hintaSntPerKwh: _hintaSntPerKwh,
+              nykyinenKulutusKwh: _nykyinenKulutusKwh,
+              nykyinenKustannusEuroa: _nykyinenKustannusEuroa,
+              laitteidenMaara: _tallennetutLaitteet.length,
+              yhteisKulutusKwh: _yhteisKulutusKwh,
+              yhteisKustannusEuroa: _yhteisKustannusEuroa,
             ),
 
             const SizedBox(height: 16),
