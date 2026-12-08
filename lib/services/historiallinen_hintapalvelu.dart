@@ -1,4 +1,3 @@
-
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
@@ -90,7 +89,7 @@ class HistoriallinenHintaPalvelu {
         );
       }
 
-      _valimuistin[avain] = _HistoriallinenValimuisti(
+      _valimuisti[avain] = _HistoriallinenValimuisti(
         hinnat: hinnat,
         haettu: DateTime.now(),
       );
