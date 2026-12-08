@@ -17,6 +17,7 @@ import '../widgets/laite_lista.dart';
 import '../widgets/laskurin_saatimet.dart';
 import '../widgets/saasto_laskuri_kortti.dart';
 import '../widgets/hintahalytys_kortti.dart';
+import '../widgets/sovelluksen_valikko.dart';
 
 class LaskuriSivu extends StatefulWidget {
   const LaskuriSivu({super.key});
@@ -52,6 +53,9 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
   double _tunnitPaivassa = 1.5;
   double _hintaSntPerKwh = 12.0;
   Aikavali _aikavali = Aikavali.kuukausi;
+
+  SovelluksenValikkoKohde _valittuKohde =
+      SovelluksenValikkoKohde.etusivu;
 
   @override
   void initState() {
@@ -136,7 +140,6 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
   ) async {
     try {
       await _hintahalytysAlustus;
-
       await _hintahalytysPalvelu.tarkistaHinta(hinnat);
     } catch (e) {
       debugPrint('Hintahälytyksen tarkistus epäonnistui: $e');
@@ -185,10 +188,6 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
     }
   }
 
-  /// Tarkistaa nimenomaan huomisen hinnat.
-  ///
-  /// Tämän päivän hintojen löytyminen ei riitä lopettamaan
-  /// automaattista tarkistusta.
   Future<bool> _paivitaAutomaattisesti() async {
     if (!mounted) return false;
 
@@ -238,6 +237,27 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
         ),
       );
     }
+  }
+
+  void _valitseValikosta(SovelluksenValikkoKohde kohde) {
+    Navigator.of(context).pop();
+
+    setState(() {
+      _valittuKohde = kohde;
+    });
+
+    if (kohde == SovelluksenValikkoKohde.etusivu) {
+      return;
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          'Tämä sivu rakennetaan seuraavissa vaiheissa.',
+        ),
+        duration: Duration(seconds: 2),
+      ),
+    );
   }
 
   Future<void> _alustaLaitteet() async {
@@ -535,8 +555,12 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Sähkölaitelaskuri'),
+        title: const Text('Sähkölaskuri'),
         centerTitle: true,
+      ),
+      drawer: SovelluksenValikko(
+        valittuKohde: _valittuKohde,
+        onValinta: _valitseValikosta,
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
@@ -607,7 +631,6 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
 
             const SizedBox(height: 16),
 
-            // Laskennan tulos näytetään heti syöttökenttien alla.
             TulosKortti(
               aikavaliTeksti: _aikavaliTeksti,
               valittuLaite: _valittuLaite,
