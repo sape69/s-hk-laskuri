@@ -18,7 +18,14 @@ import '../widgets/laskurin_saatimet.dart';
 import '../widgets/saasto_laskuri_kortti.dart';
 import '../widgets/hintahalytys_kortti.dart';
 import '../widgets/sovelluksen_valikko.dart';
+
 import 'porssisahko_sivu.dart';
+import 'sahkonkulutus_sivu.dart';
+import 'saasto_laskuri_sivu.dart';
+import 'hintahalytykset_sivu.dart';
+import 'omat_laitteet_sivu.dart';
+import 'sopimusvertailu_sivu.dart';
+import 'asetukset_sivu.dart';
 
 class LaskuriSivu extends StatefulWidget {
   const LaskuriSivu({super.key});
@@ -29,7 +36,8 @@ class LaskuriSivu extends StatefulWidget {
 
 class _LaskuriSivuState extends State<LaskuriSivu> {
   final LaiteVarasto _varasto = LaiteVarasto();
-  final PorssisahkoPalvelu _porssiPalvelu = PorssisahkoPalvelu();
+  final PorssisahkoPalvelu _porssiPalvelu =
+      PorssisahkoPalvelu();
   final HintahalytysPalvelu _hintahalytysPalvelu =
       HintahalytysPalvelu();
 
@@ -53,6 +61,7 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
   double _tehoW = 6000;
   double _tunnitPaivassa = 1.5;
   double _hintaSntPerKwh = 12.0;
+
   Aikavali _aikavali = Aikavali.kuukausi;
 
   SovelluksenValikkoKohde _valittuKohde =
@@ -108,7 +117,9 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
         _hintahalytysAsetukset = asetukset;
       });
     } catch (e) {
-      debugPrint('Hintahälytysten asetusten lataus epäonnistui: $e');
+      debugPrint(
+        'Hintahälytysten asetusten lataus epäonnistui: $e',
+      );
     }
   }
 
@@ -120,7 +131,9 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
     });
 
     try {
-      await _hintahalytysPalvelu.tallennaAsetukset(asetukset);
+      await _hintahalytysPalvelu.tallennaAsetukset(
+        asetukset,
+      );
     } catch (e) {
       debugPrint('Hintahälytysten tallennus epäonnistui: $e');
 
@@ -158,7 +171,8 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
     });
 
     try {
-      final hinnat = await _porssiPalvelu.haeSeuraavan24hHinnat(
+      final hinnat =
+          await _porssiPalvelu.haeSeuraavan24hHinnat(
         ohitaValimuisti: ohitaValimuisti,
       );
 
@@ -225,7 +239,9 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
       if (!avattu && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Hintalähteen avaaminen epäonnistui.'),
+            content: Text(
+              'Hintalähteen avaaminen epäonnistui.',
+            ),
           ),
         );
       }
@@ -234,56 +250,82 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
 
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Hintalähteen avaaminen epäonnistui.'),
+          content: Text(
+            'Hintalähteen avaaminen epäonnistui.',
+          ),
         ),
       );
     }
   }
 
-  void _valitseValikosta(SovelluksenValikkoKohde kohde) {
+  void _valitseValikosta(
+    SovelluksenValikkoKohde kohde,
+  ) {
     Navigator.of(context).pop();
 
     if (kohde == SovelluksenValikkoKohde.etusivu) {
       setState(() {
-        _valittuKohde = SovelluksenValikkoKohde.etusivu;
+        _valittuKohde =
+            SovelluksenValikkoKohde.etusivu;
       });
       return;
     }
 
-    if (kohde == SovelluksenValikkoKohde.porssisahko) {
-      setState(() {
-        _valittuKohde = kohde;
-      });
+    Widget? sivu;
 
-      Navigator.of(context)
-          .push(
-        MaterialPageRoute(
-          builder: (_) => const PorssisahkoSivu(),
-        ),
-      )
-          .then((_) {
-        if (!mounted) return;
+    switch (kohde) {
+      case SovelluksenValikkoKohde.etusivu:
+        return;
 
-        setState(() {
-          _valittuKohde = SovelluksenValikkoKohde.etusivu;
-        });
-      });
+      case SovelluksenValikkoKohde.porssisahko:
+        sivu = const PorssisahkoSivu();
+        break;
 
-      return;
+      case SovelluksenValikkoKohde.sahkolaskuri:
+        sivu = const SahkonkulutusSivu();
+        break;
+
+      case SovelluksenValikkoKohde.saastolaskuri:
+        sivu = const SaastoLaskuriSivu();
+        break;
+
+      case SovelluksenValikkoKohde.hintahalytykset:
+        sivu = const HintahalytyksetSivu();
+        break;
+
+      case SovelluksenValikkoKohde.omatLaitteet:
+        sivu = const OmatLaitteetSivu();
+        break;
+
+      case SovelluksenValikkoKohde.sopimusvertailu:
+        sivu = const SopimusvertailuSivu();
+        break;
+
+      case SovelluksenValikkoKohde.asetukset:
+        sivu = const AsetuksetSivu();
+        break;
     }
+
+    if (sivu == null) return;
 
     setState(() {
       _valittuKohde = kohde;
     });
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Tämä sivu rakennetaan seuraavissa vaiheissa.',
-        ),
-        duration: Duration(seconds: 2),
+    Navigator.of(context)
+        .push(
+      MaterialPageRoute<void>(
+        builder: (_) => sivu!,
       ),
-    );
+    )
+        .then((_) {
+      if (!mounted) return;
+
+      setState(() {
+        _valittuKohde =
+            SovelluksenValikkoKohde.etusivu;
+      });
+    });
   }
 
   Future<void> _alustaLaitteet() async {
@@ -308,7 +350,9 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
     if (_tehoController.text != teksti) {
       _tehoController.value = TextEditingValue(
         text: teksti,
-        selection: TextSelection.collapsed(offset: teksti.length),
+        selection: TextSelection.collapsed(
+          offset: teksti.length,
+        ),
       );
     }
   }
@@ -319,12 +363,17 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
     if (_hintaController.text != teksti) {
       _hintaController.value = TextEditingValue(
         text: teksti,
-        selection: TextSelection.collapsed(offset: teksti.length),
+        selection: TextSelection.collapsed(
+          offset: teksti.length,
+        ),
       );
     }
   }
 
-  void _asetaTeho(double arvo, {bool merkitseOmaksi = true}) {
+  void _asetaTeho(
+    double arvo, {
+    bool merkitseOmaksi = true,
+  }) {
     final rajattu = arvo.clamp(1.0, 50000.0);
 
     setState(() {
@@ -333,7 +382,9 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
       if (merkitseOmaksi &&
           _valittuLaite != 'Oma laite' &&
           !oletusPresetit.any(
-            (p) => p.nimi == _valittuLaite && p.tehoW == rajattu,
+            (p) =>
+                p.nimi == _valittuLaite &&
+                p.tehoW == rajattu,
           )) {
         _valittuLaite = 'Oma laite';
       }
@@ -363,7 +414,9 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
 
       if (_valittuLaite != 'Oma laite' &&
           !oletusPresetit.any(
-            (p) => p.nimi == _valittuLaite && p.tehoW == rajattu,
+            (p) =>
+                p.nimi == _valittuLaite &&
+                p.tehoW == rajattu,
           )) {
         _valittuLaite = 'Oma laite';
       }
@@ -461,18 +514,24 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
     _synkronoiTehoKentta(uusiLaite.tehoW);
     _synkronoiHintaKentta(uusiLaite.hintaSntPerKwh);
 
-    await _varasto.tallennaLaitteet(_tallennetutLaitteet);
+    await _varasto.tallennaLaitteet(
+      _tallennetutLaitteet,
+    );
 
     if (!mounted) return;
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('${uusiLaite.nimi} lisätty laitelistaan.'),
+        content: Text(
+          '${uusiLaite.nimi} lisätty laitelistaan.',
+        ),
       ),
     );
   }
 
-  Future<void> _muokkaaLaitetta(TallennettuLaite laite) async {
+  Future<void> _muokkaaLaitetta(
+    TallennettuLaite laite,
+  ) async {
     final paivitetty = await naytaMuokkaaLaiteDialogi(
       context,
       laite: laite,
@@ -490,7 +549,9 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
       }
     });
 
-    await _varasto.tallennaLaitteet(_tallennetutLaitteet);
+    await _varasto.tallennaLaitteet(
+      _tallennetutLaitteet,
+    );
 
     if (!mounted) return;
 
@@ -516,11 +577,13 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
+              onPressed: () =>
+                  Navigator.of(dialogContext).pop(false),
               child: const Text('Peruuta'),
             ),
             FilledButton(
-              onPressed: () => Navigator.of(dialogContext).pop(true),
+              onPressed: () =>
+                  Navigator.of(dialogContext).pop(true),
               child: const Text('Tyhjennä'),
             ),
           ],
@@ -534,7 +597,9 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
       _tallennetutLaitteet.clear();
     });
 
-    await _varasto.tallennaLaitteet(_tallennetutLaitteet);
+    await _varasto.tallennaLaitteet(
+      _tallennetutLaitteet,
+    );
 
     if (!mounted) return;
 
@@ -555,7 +620,9 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
       _tallennetutLaitteet = palautetut;
     });
 
-    await _varasto.tallennaLaitteet(_tallennetutLaitteet);
+    await _varasto.tallennaLaitteet(
+      _tallennetutLaitteet,
+    );
 
     if (!mounted) return;
 
@@ -574,7 +641,9 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
       );
     });
 
-    await _varasto.tallennaLaitteet(_tallennetutLaitteet);
+    await _varasto.tallennaLaitteet(
+      _tallennetutLaitteet,
+    );
   }
 
   @override
@@ -596,7 +665,8 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
             Hintakalenteri24h(
               hinnat: _seuraavan24hHinnat,
               ladataan: _ladataanPorssihintoja,
-              onPaivita: () => _haeSeuraavan24hHinnat(
+              onPaivita: () =>
+                  _haeSeuraavan24hHinnat(
                 ohitaValimuisti: true,
               ),
               tehoW: _tehoW,
@@ -629,8 +699,13 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
             Center(
               child: TextButton.icon(
                 onPressed: _avaaHintalahde,
-                icon: const Icon(Icons.open_in_new, size: 16),
-                label: const Text('Avaa Spotwatts-hintapalvelu'),
+                icon: const Icon(
+                  Icons.open_in_new,
+                  size: 16,
+                ),
+                label: const Text(
+                  'Avaa Spotwatts-hintapalvelu',
+                ),
               ),
             ),
 
@@ -644,10 +719,13 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
               tehoW: _tehoW,
               tehoController: _tehoController,
               onTehoChanged: _kasitteleTehoSyote,
-              onTehoAsetettu: (arvo) => _asetaTeho(arvo),
+              onTehoAsetettu: (arvo) =>
+                  _asetaTeho(arvo),
               tunnitPaivassa: _tunnitPaivassa,
               onKayttoaikaChanged: (arvo) {
-                setState(() => _tunnitPaivassa = arvo);
+                setState(() {
+                  _tunnitPaivassa = arvo;
+                });
               },
               hintaSntPerKwh: _hintaSntPerKwh,
               hintaController: _hintaController,
@@ -664,10 +742,13 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
               tunnitPaivassa: _tunnitPaivassa,
               hintaSntPerKwh: _hintaSntPerKwh,
               nykyinenKulutusKwh: _nykyinenKulutusKwh,
-              nykyinenKustannusEuroa: _nykyinenKustannusEuroa,
-              laitteidenMaara: _tallennetutLaitteet.length,
+              nykyinenKustannusEuroa:
+                  _nykyinenKustannusEuroa,
+              laitteidenMaara:
+                  _tallennetutLaitteet.length,
               yhteisKulutusKwh: _yhteisKulutusKwh,
-              yhteisKustannusEuroa: _yhteisKustannusEuroa,
+              yhteisKustannusEuroa:
+                  _yhteisKustannusEuroa,
             ),
 
             const SizedBox(height: 16),
@@ -694,7 +775,8 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
               ladataan: _ladataan,
               kerroin: _kerroin,
               onTyhjenna: _tyhjennaListaVarmistuksella,
-              onPalautaOletukset: _palautaOletuslaitteet,
+              onPalautaOletukset:
+                  _palautaOletuslaitteet,
               onMuokkaa: _muokkaaLaitetta,
               onPoista: _poistaLaite,
             ),
