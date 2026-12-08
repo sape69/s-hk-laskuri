@@ -17,6 +17,14 @@ class Laitevalitsin extends StatelessWidget {
     required this.onLisaaUusi,
   });
 
+  double _paivakulutus(LaitePreset preset) {
+    return (preset.tehoW / 1000) * preset.tunnitPaivassa;
+  }
+
+  String _muotoile(double arvo) {
+    return arvo.toStringAsFixed(2).replaceAll('.', ',');
+  }
+
   @override
   Widget build(BuildContext context) {
     final loytyykoValittu = presetit.any(
@@ -40,14 +48,34 @@ class Laitevalitsin extends StatelessWidget {
                 ),
                 hint: const Text('Valitse valmis laite'),
                 items: presetit.map((preset) {
+                  final kulutus = _paivakulutus(preset);
+
                   return DropdownMenuItem<String>(
                     value: preset.nimi,
                     child: Text(
-                      '${preset.nimi} (${preset.tehoW.toInt()} W)',
+                      '${preset.nimi} · '
+                      '${preset.tehoW.toStringAsFixed(0)} W · '
+                      '${_muotoile(kulutus)} kWh/pv',
                       overflow: TextOverflow.ellipsis,
+                      maxLines: 1,
                     ),
                   );
                 }).toList(),
+                selectedItemBuilder: (context) {
+                  return presetit.map((preset) {
+                    final kulutus = _paivakulutus(preset);
+
+                    return Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        '${preset.nimi} · '
+                        '${_muotoile(kulutus)} kWh/pv',
+                        overflow: TextOverflow.ellipsis,
+                        maxLines: 1,
+                      ),
+                    );
+                  }).toList();
+                },
                 onChanged: (nimi) {
                   if (nimi == null) return;
 
