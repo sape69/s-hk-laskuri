@@ -3,32 +3,14 @@ import '../services/porssisahko_palvelu.dart';
 
 /// Säästölaskennan tulokset.
 class SaastoLaskentaTulos {
-  /// Laitteen energiankulutus valitulla käyttöajalla.
   final double kulutusKwh;
-
-  /// Kaikkien saatavilla olevien hintajaksojen aikapainotettu keskihinta.
   final double keskihintaSntKwh;
-
-  /// Halvimman yhtenäisen käyttöjakson aikapainotettu keskihinta.
   final double halvinHintaSntKwh;
-
-  /// Kustannus keskimääräisellä hinnalla.
   final double keskimaarainenKustannusEuroa;
-
-  /// Kustannus halvimmalla yhtenäisellä käyttöjaksolla.
   final double halvinKustannusEuroa;
-
-  /// Positiivinen arvo tarkoittaa säästöä.
-  /// Negatiivinen arvo tarkoittaa lisäkustannusta.
   final double saastoEuroa;
-
-  /// Säästö tai lisäkustannus prosentteina.
   final double saastoProsenttia;
-
-  /// Halvimman käyttöjakson aloitusaika.
   final DateTime halvinAlkaa;
-
-  /// Halvimman käyttöjakson päättymisaika.
   final DateTime halvinPaattyy;
 
   const SaastoLaskentaTulos({
@@ -44,21 +26,10 @@ class SaastoLaskentaTulos {
   });
 }
 
-/// Laskee, kuinka paljon sähkölaitteen käyttöajan siirtäminen
-/// halvimpaan mahdolliseen ajankohtaan voi säästää.
+/// Laskee laitteen käyttöajan siirtämisestä saatavan säästön.
 class SaastoLaskentaPalvelu {
   SaastoLaskentaPalvelu._();
 
-  /// Laskee säästön seuraavan 24 tunnin hintojen perusteella.
-  ///
-  /// Vertailuhintana käytetään kaikkien saatavilla olevien
-  /// hintajaksojen aikapainotettua keskihintaa.
-  ///
-  /// Halvin käyttöjakso etsitaan yhtenäisistä hintajaksoista.
-  /// Jos hintatiedoissa on aukko, laskenta ei ylitä sitä.
-  ///
-  /// Palauttaa null, jos hintatietoja tai kelvollista
-  /// käyttöjaksoa ei ole saatavilla.
   static SaastoLaskentaTulos? laske({
     required List<PorssisahkoHinta> hinnat,
     required double tehoW,
@@ -72,23 +43,33 @@ class SaastoLaskentaPalvelu {
       return null;
     }
 
+    final nyt = DateTime.now();
+
     final jarjestetyt = [...hinnat]
       ..sort((a, b) => a.alkaa.compareTo(b.alkaa));
 
-    // Lasketaan kaikkien hintajaksojen aikapainotettu keskihinta.
+    // Lasketaan keskihinta vain tulevista minuuteista.
     double painotettuHintasumma = 0;
     double kokonaisMinuutit = 0;
 
     for (final hinta in jarjestetyt) {
+      if (!hinta.hintaSntKwh.isFinite) continue;
+
+      final alku = hinta.alkaa.isBefore(nyt)
+          ? nyt
+          : hinta.alkaa;
+
       final minuutit =
-          hinta.paattyy.difference(hinta.alkaa).inMilliseconds /
+          hinta.paattyy.difference(alku).inMilliseconds /
               60000.0;
 
       if (minuutit <= 0 || !minuutit.isFinite) {
         continue;
       }
 
-      painotettuHintasumma += hinta.hintaSntKwh * minuutit;
+      painotettuHintasumma +=
+          hinta.hintaSntKwh * minuutit;
+
       kokonaisMinuutit += minuutit;
     }
 
@@ -108,17 +89,27 @@ class SaastoLaskentaPalvelu {
     DateTime? parasAlkaa;
     DateTime? parasPaattyy;
 
-    // Kokeillaan jokaista hintajaksoa mahdollisena aloitusaikana.
+    // Kokeillaan jokaista tulevaa hintajaksoa aloitusaikana.
     for (int alkuindeksi = 0;
         alkuindeksi < jarjestetyt.length;
         alkuindeksi++) {
       final alku = jarjestetyt[alkuindeksi];
 
+      if (!alku.hintaSntKwh.isFinite ||
+          !alku.paattyy.isAfter(nyt)) {
+        continue;
+      }
+
+      // Nykyisestä hintajaksosta käytetään vain jäljellä oleva aika.
+      final kayttoAlkaa = alku.alkaa.isBefore(nyt)
+          ? nyt
+          : alku.alkaa;
+
       double jaljella = tarvittavatMinuutit;
       double hintasumma = 0;
       double kertyneetMinuutit = 0;
 
-      DateTime odotettuAlkuaika = alku.alkaa;
+      DateTime odotettuAlkuaika = kayttoAlkaa;
       DateTime? kayttoPaattyy;
 
       for (int i = alkuindeksi;
@@ -126,7 +117,11 @@ class SaastoLaskentaPalvelu {
           i++) {
         final jakso = jarjestetyt[i];
 
-        // Käyttöjakson täytyy olla katkeamaton.
+        if (!jakso.hintaSntKwh.isFinite) {
+          break;
+        }
+
+        // Käyttöjakson täytyy olla täysin katkeamaton.
         if (!jakso.alkaa.isAtSameMomentAs(odotettuAlkuaika)) {
           break;
         }
@@ -135,7 +130,10 @@ class SaastoLaskentaPalvelu {
             jakso.paattyy.difference(jakso.alkaa).inMilliseconds /
                 60000.0;
 
-        if (jaksonMinuutit <= 0) break;
+        if (jaksonMinuutit <= 0 ||
+            !jaksonMinuutit.isFinite) {
+          break;
+        }
 
         final kaytettavaMinuuttimaara =
             jaksonMinuutit < jaljella
@@ -171,7 +169,7 @@ class SaastoLaskentaPalvelu {
       if (parasHinta == null ||
           jaksonKeskihinta < parasHinta) {
         parasHinta = jaksonKeskihinta;
-        parasAlkaa = alku.alkaa;
+        parasAlkaa = kayttoAlkaa;
         parasPaattyy = kayttoPaattyy;
       }
     }
