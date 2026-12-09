@@ -306,10 +306,17 @@ class Hintakalenteri24h extends StatelessWidget {
           entry.value < pienin ? entry.value : pienin,
     );
 
+    // Asteikko pyöristetään seuraavaan viiteen c/kWh.
+    final asteikonMaksimi = suurin <= 0
+        ? 5.0
+        : ((suurin / 5).ceil() * 5).toDouble();
+
+    final viivojenMaara = (asteikonMaksimi / 5).round();
     final kaavionKorkeus = 150.0;
     final tekstivari = Theme.of(context).colorScheme.onSurface;
     final taustavari =
         Theme.of(context).colorScheme.surfaceContainerHighest;
+    final viivavari = tekstivari.withValues(alpha: 0.22);
 
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
@@ -327,6 +334,7 @@ class Hintakalenteri24h extends StatelessWidget {
                 style: TextStyle(
                   color: tekstivari,
                   fontSize: 11,
+                  fontWeight: FontWeight.bold,
                 ),
               ),
               const Spacer(),
@@ -343,93 +351,122 @@ class Hintakalenteri24h extends StatelessWidget {
           const SizedBox(height: 12),
           SizedBox(
             height: kaavionKorkeus + 30,
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final palkinLeveys =
-                    (constraints.maxWidth - 23 * 3) /
-                        (jarjestetyt.length * 1.0);
-
-                return Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Expanded(
-                      child: Column(
-                        children: [
-                          Expanded(
-                            child: Row(
-                              crossAxisAlignment:
-                                  CrossAxisAlignment.end,
-                              children: [
-                                for (int i = 0;
-                                    i < jarjestetyt.length;
-                                    i++)
-                                  Expanded(
-                                    child: Padding(
-                                      padding:
-                                          const EdgeInsets.symmetric(
-                                        horizontal: 1.5,
-                                      ),
-                                      child: Tooltip(
-                                        message:
-                                            '${_muotoileAika(jarjestetyt[i].key)} '
-                                            '${_muotoileHinta(jarjestetyt[i].value)}',
-                                        child: Container(
-                                          height: suurin <= 0
-                                              ? 4
-                                              : (jarjestetyt[i].value /
-                                                          suurin *
-                                                      kaavionKorkeus)
-                                                  .clamp(
-                                                    4.0,
-                                                    kaavionKorkeus,
-                                                  ),
-                                          decoration: BoxDecoration(
-                                            color: _hinnanVari(
-                                              context,
-                                              jarjestetyt[i].value,
-                                            ),
-                                            borderRadius:
-                                                const BorderRadius
-                                                    .vertical(
-                                              top: Radius.circular(4),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Hintaskaala vasemmalla.
+                SizedBox(
+                  width: 32,
+                  height: kaavionKorkeus,
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      for (int i = viivojenMaara; i >= 0; i--)
+                        Text(
+                          '${i * 5}',
+                          style: TextStyle(
+                            color: tekstivari,
+                            fontSize: 10,
+                            height: 1,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Column(
+                    children: [
+                      // Pylväät ja vaakasuuntaiset hintaviivat.
+                      SizedBox(
+                        height: kaavionKorkeus,
+                        child: Stack(
+                          children: [
+                            Positioned.fill(
+                              child: CustomPaint(
+                                painter: _HintaruudukkoPainter(
+                                  viivojenMaara: viivojenMaara,
+                                  vari: viivavari,
+                                ),
+                              ),
+                            ),
+                            Positioned.fill(
+                              child: Row(
+                                crossAxisAlignment:
+                                    CrossAxisAlignment.end,
+                                children: [
+                                  for (int i = 0;
+                                      i < jarjestetyt.length;
+                                      i++)
+                                    Expanded(
+                                      child: Padding(
+                                        padding:
+                                            const EdgeInsets.symmetric(
+                                          horizontal: 1.5,
+                                        ),
+                                        child: Tooltip(
+                                          message:
+                                              '${_muotoileAika(jarjestetyt[i].key)} '
+                                              '${_muotoileHinta(jarjestetyt[i].value)}',
+                                          child: Container(
+                                            height: asteikonMaksimi <= 0
+                                                ? 4
+                                                : (jarjestetyt[i].value /
+                                                            asteikonMaksimi *
+                                                        kaavionKorkeus)
+                                                    .clamp(
+                                                      4.0,
+                                                      kaavionKorkeus,
+                                                    ),
+                                            decoration: BoxDecoration(
+                                              color: _hinnanVari(
+                                                context,
+                                                jarjestetyt[i].value,
+                                              ),
+                                              borderRadius:
+                                                  const BorderRadius
+                                                      .vertical(
+                                                top: Radius.circular(4),
+                                              ),
                                             ),
                                           ),
                                         ),
                                       ),
                                     ),
-                                  ),
-                              ],
+                                ],
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 7),
-                          Row(
-                            children: [
-                              for (int i = 0;
-                                  i < jarjestetyt.length;
-                                  i++)
-                                Expanded(
-                                  child: Text(
-                                    jarjestetyt[i].key.hour % 2 == 0
-                                        ? jarjestetyt[i]
-                                            .key
-                                            .hour
-                                            .toString()
-                                        : '',
-                                    textAlign: TextAlign.center,
-                                    style: TextStyle(
-                                      color: tekstivari,
-                                      fontSize: 9,
-                                    ),
-                                  ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 7),
+                      Row(
+                        children: [
+                          for (int i = 0;
+                              i < jarjestetyt.length;
+                              i++)
+                            Expanded(
+                              child: Text(
+                                jarjestetyt[i].key.hour % 2 == 0
+                                    ? jarjestetyt[i]
+                                        .key
+                                        .hour
+                                        .toString()
+                                    : '',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: tekstivari,
+                                  fontSize: 9,
                                 ),
-                            ],
-                          ),
+                              ),
+                            ),
                         ],
                       ),
-                    ),
-                  ],
-                );
-              },
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
           const SizedBox(height: 10),
@@ -768,5 +805,41 @@ class Hintakalenteri24h extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// Piirtää kaavion taustalle vaakasuuntaiset hintaviivat.
+class _HintaruudukkoPainter extends CustomPainter {
+  final int viivojenMaara;
+  final Color vari;
+
+  const _HintaruudukkoPainter({
+    required this.viivojenMaara,
+    required this.vari,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final maali = Paint()
+      ..color = vari
+      ..strokeWidth = 1
+      ..style = PaintingStyle.stroke;
+
+    for (int i = 0; i <= viivojenMaara; i++) {
+      final y = size.height -
+          (size.height * i / viivojenMaara);
+
+      canvas.drawLine(
+        Offset(0, y),
+        Offset(size.width, y),
+        maali,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _HintaruudukkoPainter oldDelegate) {
+    return oldDelegate.viivojenMaara != viivojenMaara ||
+        oldDelegate.vari != vari;
   }
 }
