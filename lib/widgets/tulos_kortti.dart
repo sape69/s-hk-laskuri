@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -33,7 +34,7 @@ class TulosKortti extends StatelessWidget {
       ..writeln(
         '• Tämä laskelma ($valittuLaite, ${tehoW.toStringAsFixed(0)} W, '
         '${tunnitPaivassa.toStringAsFixed(1)} h/pv, '
-        '${hintaSntPerKwh.toStringAsFixed(2)} snt/kWh): '
+        '${hintaSntPerKwh.toStringAsFixed(2)} c/kWh): '
         '${nykyinenKulutusKwh.toStringAsFixed(2)} kWh / '
         '${nykyinenKustannusEuroa.toStringAsFixed(2)} €',
       )
