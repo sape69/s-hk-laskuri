@@ -22,7 +22,7 @@ class HintahalytysKortti extends StatelessWidget {
 
     if (asetukset.alleKaytossa) {
       tilat.add(
-        'Halpa alle ${_muotoileHinta(asetukset.alleRaja)} snt/kWh',
+        'Halpa alle ${_muotoileHinta(asetukset.alleRaja)} c/kWh',
       );
     } else {
       tilat.add('Halpahälytys pois');
@@ -30,7 +30,7 @@ class HintahalytysKortti extends StatelessWidget {
 
     if (asetukset.yliKaytossa) {
       tilat.add(
-        'Kallis yli ${_muotoileHinta(asetukset.yliRaja)} snt/kWh',
+        'Kallis yli ${_muotoileHinta(asetukset.yliRaja)} c/kWh',
       );
     } else {
       tilat.add('Kallishälytys pois');
@@ -128,7 +128,7 @@ class HintahalytysKortti extends StatelessWidget {
                   children: [
                     Text(
                       'Ilmoitusraja: '
-                      '${_muotoileHinta(asetukset.alleRaja)} snt/kWh',
+                      '${_muotoileHinta(asetukset.alleRaja)} c/kWh',
                       style: const TextStyle(
                         fontWeight: FontWeight.w600,
                       ),
@@ -188,7 +188,7 @@ class HintahalytysKortti extends StatelessWidget {
                   children: [
                     Text(
                       'Ilmoitusraja: '
-                      '${_muotoileHinta(asetukset.yliRaja)} snt/kWh',
+                      '${_muotoileHinta(asetukset.yliRaja)} c/kWh',
                       style: const TextStyle(
                         fontWeight: FontWeight.w600,
                       ),
@@ -214,7 +214,7 @@ class HintahalytysKortti extends StatelessWidget {
             const SizedBox(height: 8),
 
             Text(
-              'Oletusrajat: alle 5 snt/kWh ja yli 15 snt/kWh.',
+              'Oletusrajat: alle 5 c/kWh ja yli 15 c/kWh.',
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ],
