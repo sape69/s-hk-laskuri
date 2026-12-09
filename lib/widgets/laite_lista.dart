@@ -69,9 +69,7 @@ class LaiteLista extends StatelessWidget {
               paivakulutus,
               paivakustannus,
             ),
-
             const SizedBox(height: 12),
-
             if (laitteet.isEmpty)
               Padding(
                 padding: const EdgeInsets.all(8),
@@ -103,7 +101,6 @@ class LaiteLista extends StatelessWidget {
                   label: const Text('Tyhjennä lista'),
                 ),
               ),
-
               ...laitteet.map((laite) {
                 final kulutus = laite.kulutusKwh(kerroin);
                 final hinta = laite.kustannusEuroa(kerroin);
@@ -120,7 +117,7 @@ class LaiteLista extends StatelessWidget {
                     ),
                     subtitle: Text(
                       '${laite.tunnitPaivassa.toStringAsFixed(1)} h/pv '
-                      '• ${laite.hintaSntPerKwh.toStringAsFixed(2)} snt/kWh '
+                      '• ${laite.hintaSntPerKwh.toStringAsFixed(2)} c/kWh '
                       '• ${kulutus.toStringAsFixed(2)} kWh',
                     ),
                     trailing: Row(
