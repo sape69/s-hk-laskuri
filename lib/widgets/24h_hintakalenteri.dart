@@ -779,20 +779,6 @@ class Hintakalenteri24h extends StatelessWidget {
                   child: LinearProgressIndicator(),
                 ),
             ],
-            const Divider(height: 24),
-            const Text(
-              'Värit määräytyvät saatavilla olevien hintojen '
-              'keskihinnan perusteella. Vihreällä näytetään '
-              'edulliset tunnit ja oranssinpunaisella kalliit tunnit.',
-              style: TextStyle(fontSize: 11),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 6),
-            const Text(
-              'Prices: Spotwatts',
-              style: TextStyle(fontSize: 11),
-              textAlign: TextAlign.center,
-            ),
           ],
         ),
       ),
