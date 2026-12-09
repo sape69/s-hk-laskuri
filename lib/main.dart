@@ -2,8 +2,21 @@
 import 'package:flutter/material.dart';
 
 import 'screens/laskuri_sivu.dart';
+import 'services/hintahalytys_taustapalvelu.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  // Ajastetaan sähkön hintahälytysten taustatarkistus.
+  // Sovellus käynnistyy normaalisti myös siinä tapauksessa,
+  // että taustatehtävän alustuksessa tapahtuu virhe.
+  try {
+    await HintahalytysTaustapalvelu.alustaJaAjasta();
+  } catch (e, stackTrace) {
+    debugPrint('Hintahälytysten taustapalvelun alustus epäonnistui: $e');
+    debugPrintStack(stackTrace: stackTrace);
+  }
+
   runApp(const SahkolaskuriApp());
 }
 
