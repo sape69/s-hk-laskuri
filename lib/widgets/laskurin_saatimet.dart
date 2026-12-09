@@ -63,7 +63,6 @@ class LaskurinSaatimet extends StatelessWidget {
           },
         ),
         const SizedBox(height: 18),
-
         Text('Teho: ${tehoW.toStringAsFixed(0)} W'),
         const SizedBox(height: 8),
         Row(
@@ -101,7 +100,6 @@ class LaskurinSaatimet extends StatelessWidget {
           value: tehoW.clamp(5, 8000),
           onChanged: onTehoAsetettu,
         ),
-
         Text(
           'Käyttöaika: ${tunnitPaivassa.toStringAsFixed(1)} h / päivä',
         ),
@@ -112,10 +110,9 @@ class LaskurinSaatimet extends StatelessWidget {
           value: tunnitPaivassa.clamp(0.1, 24.0),
           onChanged: onKayttoaikaChanged,
         ),
-
         Text(
           'Sähkön hinta: '
-          '${hintaSntPerKwh.toStringAsFixed(2)} snt / kWh',
+          '${hintaSntPerKwh.toStringAsFixed(2)} c/kWh',
         ),
         const SizedBox(height: 8),
         Row(
@@ -125,7 +122,7 @@ class LaskurinSaatimet extends StatelessWidget {
                 hintaSntPerKwh - 0.5,
               ),
               icon: const Icon(Icons.remove),
-              tooltip: '-0,5 snt/kWh',
+              tooltip: '-0,5 c/kWh',
             ),
             const SizedBox(width: 8),
             Expanded(
@@ -136,7 +133,7 @@ class LaskurinSaatimet extends StatelessWidget {
                   decimal: true,
                 ),
                 decoration: const InputDecoration(
-                  labelText: 'Hinta (snt/kWh)',
+                  labelText: 'Hinta (c/kWh)',
                   isDense: true,
                   border: OutlineInputBorder(),
                 ),
@@ -149,7 +146,7 @@ class LaskurinSaatimet extends StatelessWidget {
                 hintaSntPerKwh + 0.5,
               ),
               icon: const Icon(Icons.add),
-              tooltip: '+0,5 snt/kWh',
+              tooltip: '+0,5 c/kWh',
             ),
           ],
         ),
