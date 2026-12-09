@@ -127,7 +127,7 @@ Future<TallennettuLaite?> naytaUusiLaiteDialogi(
                     keyboardType:
                         const TextInputType.numberWithOptions(decimal: true),
                     decoration: const InputDecoration(
-                      labelText: 'Sähkön hinta (snt / kWh)',
+                      labelText: 'Sähkön hinta (c/kWh)',
                       prefixIcon: Icon(Icons.euro),
                       border: OutlineInputBorder(),
                     ),
@@ -182,7 +182,7 @@ Future<TallennettuLaite?> naytaUusiLaiteDialogi(
                   if (hinta == null || hinta < 0 || hinta > 200) {
                     setDialogState(() {
                       virheTeksti =
-                          'Syötä sähkön hinta väliltä 0–200 snt/kWh.';
+                          'Syötä sähkön hinta väliltä 0–200 c/kWh.';
                     });
                     return;
                   }
@@ -273,7 +273,7 @@ Future<TallennettuLaite?> naytaMuokkaaLaiteDialogi(
                     keyboardType:
                         const TextInputType.numberWithOptions(decimal: true),
                     decoration: const InputDecoration(
-                      labelText: 'Sähkön hinta (snt / kWh)',
+                      labelText: 'Sähkön hinta (c/kWh)',
                       border: OutlineInputBorder(),
                     ),
                   ),
@@ -319,7 +319,7 @@ Future<TallennettuLaite?> naytaMuokkaaLaiteDialogi(
                   if (hinta == null || hinta < 0 || hinta > 200) {
                     setDialogState(() {
                       virheTeksti =
-                          'Syötä kelvollinen hinta (0–200 snt/kWh).';
+                          'Syötä kelvollinen hinta (0–200 c/kWh).';
                     });
                     return;
                   }
