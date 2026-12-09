@@ -1,3 +1,4 @@
+
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -57,8 +58,13 @@ class HintahalytysPalvelu {
 
   bool _alustettu = false;
 
-  /// Alustaa Android-ilmoitukset ja pyytää ilmoitusluvan.
-  Future<void> alusta() async {
+  /// Alustaa Android-ilmoitukset.
+  ///
+  /// Käyttöliittymästä alustettaessa pyydetään ilmoituslupa.
+  /// Taustatehtävässä lupa voidaan jättää pyytämättä.
+  Future<void> alusta({
+    bool pyydäIlmoituslupaa = true,
+  }) async {
     if (_alustettu) return;
 
     const androidAsetukset = AndroidInitializationSettings(
@@ -71,11 +77,13 @@ class HintahalytysPalvelu {
 
     await _ilmoitukset.initialize(asetukset);
 
-    final android = _ilmoitukset
-        .resolvePlatformSpecificImplementation<
-            AndroidFlutterLocalNotificationsPlugin>();
+    if (pyydäIlmoituslupaa) {
+      final android = _ilmoitukset
+          .resolvePlatformSpecificImplementation<
+              AndroidFlutterLocalNotificationsPlugin>();
 
-    await android?.requestNotificationsPermission();
+      await android?.requestNotificationsPermission();
+    }
 
     _alustettu = true;
   }
@@ -123,11 +131,16 @@ class HintahalytysPalvelu {
   ///
   /// Sama hintajakso aiheuttaa kummallekin hälytykselle
   /// korkeintaan yhden ilmoituksen.
+  ///
+  /// Taustatehtävässä ilmoituslupaa ei pyydetä uudelleen.
   Future<void> tarkistaHinta(
-    List<PorssisahkoHinta> hinnat,
-  ) async {
+    List<PorssisahkoHinta> hinnat, {
+    bool pyydäIlmoituslupaa = true,
+  }) async {
     if (!_alustettu) {
-      await alusta();
+      await alusta(
+        pyydäIlmoituslupaa: pyydäIlmoituslupaa,
+      );
     }
 
     if (hinnat.isEmpty) return;
