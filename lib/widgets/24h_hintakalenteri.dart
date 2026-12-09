@@ -22,7 +22,7 @@ class Hintakalenteri24h extends StatelessWidget {
   });
 
   String _muotoileHinta(double hinta) {
-    return '${hinta.toStringAsFixed(2).replaceAll('.', ',')} snt/kWh';
+    return '${hinta.toStringAsFixed(2).replaceAll('.', ',')} c/kWh';
   }
 
   String _muotoileAika(DateTime aika) {
@@ -323,7 +323,7 @@ class Hintakalenteri24h extends StatelessWidget {
           Row(
             children: [
               Text(
-                'snt/kWh',
+                'c/kWh',
                 style: TextStyle(
                   color: tekstivari,
                   fontSize: 11,
@@ -341,7 +341,6 @@ class Hintakalenteri24h extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
-
           SizedBox(
             height: kaavionKorkeus + 30,
             child: LayoutBuilder(
@@ -433,9 +432,7 @@ class Hintakalenteri24h extends StatelessWidget {
               },
             ),
           ),
-
           const SizedBox(height: 10),
-
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -457,7 +454,6 @@ class Hintakalenteri24h extends StatelessWidget {
               ),
             ],
           ),
-
           const SizedBox(height: 12),
           _rakennaVariSelite(),
         ],
@@ -678,11 +674,8 @@ class Hintakalenteri24h extends StatelessWidget {
                 ),
               ],
             ),
-
             const SizedBox(height: 12),
-
             _rakennaHuomisenHintojenIlmoitus(context),
-
             if (ladataan && hinnat.isEmpty)
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: 22),
@@ -724,9 +717,7 @@ class Hintakalenteri24h extends StatelessWidget {
                   ),
                 ],
               ),
-
               const SizedBox(height: 8),
-
               Row(
                 children: [
                   _rakennaYhteenveto(
@@ -746,30 +737,20 @@ class Hintakalenteri24h extends StatelessWidget {
                   ),
                 ],
               ),
-
               const SizedBox(height: 18),
-
               _rakennaVariKartta(context),
-
               const SizedBox(height: 12),
-
               const Divider(height: 12),
-
               _rakennaParasKayttojakso(),
-
               _rakennaKolmeHalvinta(context),
-
               _rakennaHintajaksot(context),
-
               if (ladataan)
                 const Padding(
                   padding: EdgeInsets.only(top: 8),
                   child: LinearProgressIndicator(),
                 ),
             ],
-
             const Divider(height: 24),
-
             const Text(
               'Värit määräytyvät saatavilla olevien hintojen '
               'keskihinnan perusteella. Vihreällä näytetään '
@@ -777,9 +758,7 @@ class Hintakalenteri24h extends StatelessWidget {
               style: TextStyle(fontSize: 11),
               textAlign: TextAlign.center,
             ),
-
             const SizedBox(height: 6),
-
             const Text(
               'Prices: Spotwatts',
               style: TextStyle(fontSize: 11),
