@@ -143,7 +143,7 @@ class _SopimusvertailuSivuState
   }
 
   String _hinta(double arvo) {
-    return '${arvo.toStringAsFixed(2).replaceAll('.', ',')} snt/kWh';
+    return '${arvo.toStringAsFixed(2).replaceAll('.', ',')} c/kWh';
   }
 
   Future<void> _haeHistoriallisetHinnat({
@@ -626,7 +626,7 @@ class _SopimusvertailuSivuState
                 _syotekentta(
                   otsikko: 'Energian hinta',
                   controller: _kiinteaHintaController,
-                  yksikko: 'snt/kWh',
+                  yksikko: 'c/kWh',
                   kuvake: Icons.bolt,
                 ),
                 _syotekentta(
@@ -652,7 +652,7 @@ class _SopimusvertailuSivuState
                 _syotekentta(
                   otsikko: 'Sähkönmyyjän marginaali',
                   controller: _marginaaliController,
-                  yksikko: 'snt/kWh',
+                  yksikko: 'c/kWh',
                   kuvake: Icons.add_chart,
                 ),
                 _syotekentta(
