@@ -20,7 +20,7 @@ class PorssisahkoKortti extends StatelessWidget {
   });
 
   String _muotoileHinta(double hinta) {
-    return '${hinta.toStringAsFixed(2).replaceAll('.', ',')} snt/kWh';
+    return '${hinta.toStringAsFixed(2).replaceAll('.', ',')} c/kWh';
   }
 
   String _muotoileAika(DateTime aika) {
