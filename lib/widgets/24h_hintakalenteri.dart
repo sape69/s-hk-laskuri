@@ -33,6 +33,62 @@ class Hintakalenteri24h extends StatelessWidget {
     return '$tunti:$minuutti';
   }
 
+  String _muotoilePaivamaara(DateTime aika) {
+    final paikallinen = aika.toLocal();
+    final paiva = paikallinen.day.toString().padLeft(2, '0');
+    final kuukausi = paikallinen.month.toString().padLeft(2, '0');
+
+    return '$paiva.$kuukausi.${paikallinen.year}';
+  }
+
+  void _naytaTunninTiedot(
+    BuildContext context,
+    DateTime tunti,
+    double hinta,
+  ) {
+    final alku = tunti.toLocal();
+    final loppu = alku.add(const Duration(hours: 1));
+
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('Tunnin sähkön hinta'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                _muotoilePaivamaara(alku),
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'Kello ${_muotoileAika(alku)}–${_muotoileAika(loppu)}',
+              ),
+              const SizedBox(height: 8),
+              Text(
+                _muotoileHinta(hinta),
+                style: Theme.of(dialogContext).textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: _hinnanVari(dialogContext, hinta),
+                    ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Sulje'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
   String _muotoileJakso(PorssisahkoHinta hinta) {
     final nyt = DateTime.now();
 
@@ -298,13 +354,19 @@ class Hintakalenteri24h extends StatelessWidget {
           entry.value < pienin ? entry.value : pienin,
     );
 
-    // Asteikko pyöristetään seuraavaan viiteen c/kWh.
-    final asteikonMaksimi = suurin <= 0
+    // Asteikko alkaa nollasta. Ensimmäiset viisi yksikköä
+    // näytetään yhden c/kWh välein, sen jälkeen viiden välein.
+    final asteikonMaksimi = suurin <= 5
         ? 5.0
         : ((suurin / 5).ceil() * 5).toDouble();
 
-    final viivojenMaara = (asteikonMaksimi / 5).round();
-    final kaavionKorkeus = 150.0;
+    final asteikkoArvot = <double>[
+      0, 1, 2, 3, 4, 5,
+      for (double arvo = 10; arvo <= asteikonMaksimi; arvo += 5)
+        arvo,
+    ];
+
+    const kaavionKorkeus = 150.0;
     final tekstivari = Theme.of(context).colorScheme.onSurface;
     final taustavari =
         Theme.of(context).colorScheme.surfaceContainerHighest;
@@ -347,17 +409,16 @@ class Hintakalenteri24h extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 // Hintaskaala vasemmalla.
-                // Lukemat sijoitetaan suoraan vaakaviivojen kohdalle.
                 SizedBox(
                   width: 32,
                   height: kaavionKorkeus,
                   child: Stack(
                     clipBehavior: Clip.none,
                     children: [
-                      for (int i = 0; i <= viivojenMaara; i++)
+                      for (final arvo in asteikkoArvot)
                         Positioned(
                           top: kaavionKorkeus *
-                                  (1 - i / viivojenMaara) -
+                                  (1 - arvo / asteikonMaksimi) -
                               7,
                           left: 0,
                           right: 0,
@@ -365,7 +426,7 @@ class Hintakalenteri24h extends StatelessWidget {
                           child: Align(
                             alignment: Alignment.centerRight,
                             child: Text(
-                              '${i * 5}',
+                              arvo.toStringAsFixed(0),
                               style: TextStyle(
                                 color: tekstivari,
                                 fontSize: 10,
@@ -381,7 +442,6 @@ class Hintakalenteri24h extends StatelessWidget {
                 Expanded(
                   child: Column(
                     children: [
-                      // Pylväät ja vaakasuuntaiset hintaviivat.
                       SizedBox(
                         height: kaavionKorkeus,
                         child: Stack(
@@ -389,7 +449,8 @@ class Hintakalenteri24h extends StatelessWidget {
                             Positioned.fill(
                               child: CustomPaint(
                                 painter: _HintaruudukkoPainter(
-                                  viivojenMaara: viivojenMaara,
+                                  asteikkoArvot: asteikkoArvot,
+                                  asteikonMaksimi: asteikonMaksimi,
                                   vari: viivavari,
                                 ),
                               ),
@@ -397,7 +458,7 @@ class Hintakalenteri24h extends StatelessWidget {
                             Positioned.fill(
                               child: Row(
                                 crossAxisAlignment:
-                                    CrossAxisAlignment.end,
+                                    CrossAxisAlignment.stretch,
                                 children: [
                                   for (int i = 0;
                                       i < jarjestetyt.length;
@@ -408,29 +469,43 @@ class Hintakalenteri24h extends StatelessWidget {
                                             const EdgeInsets.symmetric(
                                           horizontal: 1.5,
                                         ),
-                                        child: Tooltip(
-                                          message:
-                                              '${_muotoileAika(jarjestetyt[i].key)} '
-                                              '${_muotoileHinta(jarjestetyt[i].value)}',
-                                          child: Container(
-                                            height: asteikonMaksimi <= 0
-                                                ? 4
-                                                : (jarjestetyt[i].value /
-                                                            asteikonMaksimi *
-                                                        kaavionKorkeus)
-                                                    .clamp(
-                                                      4.0,
-                                                      kaavionKorkeus,
+                                        child: GestureDetector(
+                                          behavior: HitTestBehavior.opaque,
+                                          onTap: () => _naytaTunninTiedot(
+                                            context,
+                                            jarjestetyt[i].key,
+                                            jarjestetyt[i].value,
+                                          ),
+                                          child: SizedBox.expand(
+                                            child: Align(
+                                              alignment: Alignment.bottomCenter,
+                                              child: Tooltip(
+                                                message:
+                                                    '${_muotoilePaivamaara(jarjestetyt[i].key)} '
+                                                    '${_muotoileAika(jarjestetyt[i].key)} '
+                                                    '${_muotoileHinta(jarjestetyt[i].value)}',
+                                                child: Container(
+                                                  width: double.infinity,
+                                                  height: (jarjestetyt[i]
+                                                                  .value /
+                                                              asteikonMaksimi *
+                                                              kaavionKorkeus)
+                                                          .clamp(
+                                                    0.0,
+                                                    kaavionKorkeus,
+                                                  ),
+                                                  decoration: BoxDecoration(
+                                                    color: _hinnanVari(
+                                                      context,
+                                                      jarjestetyt[i].value,
                                                     ),
-                                            decoration: BoxDecoration(
-                                              color: _hinnanVari(
-                                                context,
-                                                jarjestetyt[i].value,
-                                              ),
-                                              borderRadius:
-                                                  const BorderRadius
-                                                      .vertical(
-                                                top: Radius.circular(4),
+                                                    borderRadius:
+                                                        const BorderRadius
+                                                            .vertical(
+                                                      top: Radius.circular(4),
+                                                    ),
+                                                  ),
+                                                ),
                                               ),
                                             ),
                                           ),
@@ -452,10 +527,7 @@ class Hintakalenteri24h extends StatelessWidget {
                             Expanded(
                               child: Text(
                                 jarjestetyt[i].key.hour % 2 == 0
-                                    ? jarjestetyt[i]
-                                        .key
-                                        .hour
-                                        .toString()
+                                    ? jarjestetyt[i].key.hour.toString()
                                     : '',
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
@@ -805,11 +877,13 @@ class Hintakalenteri24h extends StatelessWidget {
 
 /// Piirtää kaavion taustalle vaakasuuntaiset hintaviivat.
 class _HintaruudukkoPainter extends CustomPainter {
-  final int viivojenMaara;
+  final List<double> asteikkoArvot;
+  final double asteikonMaksimi;
   final Color vari;
 
   const _HintaruudukkoPainter({
-    required this.viivojenMaara,
+    required this.asteikkoArvot,
+    required this.asteikonMaksimi,
     required this.vari,
   });
 
@@ -820,9 +894,9 @@ class _HintaruudukkoPainter extends CustomPainter {
       ..strokeWidth = 1
       ..style = PaintingStyle.stroke;
 
-    for (int i = 0; i <= viivojenMaara; i++) {
+    for (final arvo in asteikkoArvot) {
       final y = size.height -
-          (size.height * i / viivojenMaara);
+          (size.height * arvo / asteikonMaksimi);
 
       canvas.drawLine(
         Offset(0, y),
@@ -834,7 +908,8 @@ class _HintaruudukkoPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _HintaruudukkoPainter oldDelegate) {
-    return oldDelegate.viivojenMaara != viivojenMaara ||
-        oldDelegate.vari != vari;
+    return oldDelegate.asteikonMaksimi != asteikonMaksimi ||
+        oldDelegate.vari != vari ||
+        oldDelegate.asteikkoArvot.length != asteikkoArvot.length;
   }
 }
