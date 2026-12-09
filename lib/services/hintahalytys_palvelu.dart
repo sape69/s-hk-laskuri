@@ -1,4 +1,3 @@
-
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -168,8 +167,8 @@ class HintahalytysPalvelu {
           id: 1001,
           otsikko: 'Sähkö on nyt edullista!',
           viesti:
-              'Sähkön hinta on ${_muotoileHinta(hinta)} snt/kWh. '
-              'Asettamasi raja on ${_muotoileHinta(asetukset.alleRaja)} snt/kWh.',
+              'Sähkön hinta on ${_muotoileHinta(hinta)} c/kWh. '
+              'Asettamasi raja on ${_muotoileHinta(asetukset.alleRaja)} c/kWh.',
         );
 
         await prefs.setString(
@@ -188,8 +187,8 @@ class HintahalytysPalvelu {
           id: 1002,
           otsikko: 'Sähkö on nyt kallista!',
           viesti:
-              'Sähkön hinta on ${_muotoileHinta(hinta)} snt/kWh. '
-              'Asettamasi raja on ${_muotoileHinta(asetukset.yliRaja)} snt/kWh.',
+              'Sähkön hinta on ${_muotoileHinta(hinta)} c/kWh. '
+              'Asettamasi raja on ${_muotoileHinta(asetukset.yliRaja)} c/kWh.',
         );
 
         await prefs.setString(
