@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 import '../services/porssisahko_palvelu.dart';
@@ -22,7 +21,7 @@ class SaastoLaskuriKortti extends StatelessWidget {
   }
 
   String _hinta(double arvo) {
-    return '${arvo.toStringAsFixed(2).replaceAll('.', ',')} snt/kWh';
+    return '${arvo.toStringAsFixed(2).replaceAll('.', ',')} c/kWh';
   }
 
   String _aika(DateTime aika) {
