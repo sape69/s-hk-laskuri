@@ -347,20 +347,31 @@ class Hintakalenteri24h extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 // Hintaskaala vasemmalla.
+                // Lukemat sijoitetaan suoraan vaakaviivojen kohdalle.
                 SizedBox(
                   width: 32,
                   height: kaavionKorkeus,
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    crossAxisAlignment: CrossAxisAlignment.end,
+                  child: Stack(
+                    clipBehavior: Clip.none,
                     children: [
-                      for (int i = viivojenMaara; i >= 0; i--)
-                        Text(
-                          '${i * 5}',
-                          style: TextStyle(
-                            color: tekstivari,
-                            fontSize: 10,
-                            height: 1,
+                      for (int i = 0; i <= viivojenMaara; i++)
+                        Positioned(
+                          top: kaavionKorkeus *
+                                  (1 - i / viivojenMaara) -
+                              7,
+                          left: 0,
+                          right: 0,
+                          height: 14,
+                          child: Align(
+                            alignment: Alignment.centerRight,
+                            child: Text(
+                              '${i * 5}',
+                              style: TextStyle(
+                                color: tekstivari,
+                                fontSize: 10,
+                                height: 1,
+                              ),
+                            ),
                           ),
                         ),
                     ],
@@ -779,6 +790,12 @@ class Hintakalenteri24h extends StatelessWidget {
                   child: LinearProgressIndicator(),
                 ),
             ],
+            const Divider(height: 24),
+            const Text(
+              'Prices: Spotwatts',
+              style: TextStyle(fontSize: 11),
+              textAlign: TextAlign.center,
+            ),
           ],
         ),
       ),
