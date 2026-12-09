@@ -169,14 +169,6 @@ class Hintakalenteri24h extends StatelessWidget {
                   'Huomisen hinnat eivät ole vielä julkaistu',
                   style: TextStyle(fontWeight: FontWeight.bold),
                 ),
-                SizedBox(height: 4),
-                Text(
-                  'Uudet pörssisähkön hinnat julkaistaan '
-                  'yleensä noin klo 14. Sovellus tarkistaa '
-                  'hinnat automaattisesti klo 13.45–14.25 '
-                  'viiden minuutin välein.',
-                  style: TextStyle(fontSize: 12),
-                ),
               ],
             ),
           ),
