@@ -182,16 +182,27 @@ class _SopimusvertailuSivuState
     }
   }
 
+  /// Laskee koko ajanjakson keskihinnan tuntimäärillä painotettuna.
+  ///
+  /// Päivän keskihinta kerrotaan päivän todellisella tuntimäärällä.
+  /// Näin esimerkiksi kesä- ja talviaikaan siirtyvät päivät
+  /// eivät saa virheellisesti samaa painoarvoa.
   double get _porssinKeskihinta {
     if (_paivahinnat.isEmpty) return 0;
 
-    final summa = _paivahinnat.fold<double>(
-      0,
-      (summa, paiva) =>
-          summa + paiva.keskihintaSntKwh,
-    );
+    double painotettuSumma = 0;
+    double tuntienMaara = 0;
 
-    return summa / _paivahinnat.length;
+    for (final paiva in _paivahinnat) {
+      painotettuSumma +=
+          paiva.keskihintaSntKwh * paiva.tuntienMaara;
+
+      tuntienMaara += paiva.tuntienMaara;
+    }
+
+    if (tuntienMaara <= 0) return 0;
+
+    return painotettuSumma / tuntienMaara;
   }
 
   double get _vuosikulutus {
@@ -491,8 +502,9 @@ class _SopimusvertailuSivuState
           ),
           const SizedBox(height: 8),
           Text(
-            'Keskihinta lasketaan palvelusta haettujen '
-            'päiväkohtaisten keskihintojen perusteella.',
+            'Keskihinta lasketaan toteutuneista tunti- ja '
+            'varttihinnoista. Jokainen tunti huomioidaan '
+            'laskennassa kestonsa mukaisesti.',
             style: Theme.of(context).textTheme.bodySmall,
           ),
         ],
@@ -705,7 +717,7 @@ class _SopimusvertailuSivuState
                 ),
                 const Text(
                   'Vertailu käyttää toteutuneita historiallisia '
-                  'pörssisähkön keskihintoja. Se ei ole ennuste '
+                  'pörssisähkön hintoja. Se ei ole ennuste '
                   'tulevista hinnoista.',
                 ),
                 const SizedBox(height: 8),
