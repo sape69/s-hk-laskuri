@@ -15,7 +15,6 @@ import '../widgets/24h_hintakalenteri.dart';
 import '../widgets/laitevalitsin.dart';
 import '../widgets/laite_lista.dart';
 import '../widgets/laskurin_saatimet.dart';
-import '../widgets/saasto_laskuri_kortti.dart';
 import '../widgets/hintahalytys_kortti.dart';
 import '../widgets/sovelluksen_valikko.dart';
 
@@ -749,14 +748,6 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
               yhteisKulutusKwh: _yhteisKulutusKwh,
               yhteisKustannusEuroa:
                   _yhteisKustannusEuroa,
-            ),
-
-            const SizedBox(height: 16),
-
-            SaastoLaskuriKortti(
-              hinnat: _seuraavan24hHinnat,
-              tehoW: _tehoW,
-              tunnit: _tunnitPaivassa,
             ),
 
             const SizedBox(height: 18),
