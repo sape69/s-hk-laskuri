@@ -63,7 +63,7 @@ class HintahalytysPalvelu {
   /// Käyttöliittymästä alustettaessa pyydetään ilmoituslupa.
   /// Taustatehtävässä lupa voidaan jättää pyytämättä.
   Future<void> alusta({
-    bool pyydäIlmoituslupaa = true,
+    bool pyydaIlmoituslupaa = true,
   }) async {
     if (_alustettu) return;
 
@@ -77,7 +77,7 @@ class HintahalytysPalvelu {
 
     await _ilmoitukset.initialize(asetukset);
 
-    if (pyydäIlmoituslupaa) {
+    if (pyydaIlmoituslupaa) {
       final android = _ilmoitukset
           .resolvePlatformSpecificImplementation<
               AndroidFlutterLocalNotificationsPlugin>();
@@ -135,11 +135,11 @@ class HintahalytysPalvelu {
   /// Taustatehtävässä ilmoituslupaa ei pyydetä uudelleen.
   Future<void> tarkistaHinta(
     List<PorssisahkoHinta> hinnat, {
-    bool pyydäIlmoituslupaa = true,
+    bool pyydaIlmoituslupaa = true,
   }) async {
     if (!_alustettu) {
       await alusta(
-        pyydäIlmoituslupaa: pyydäIlmoituslupaa,
+        pyydaIlmoituslupaa: pyydaIlmoituslupaa,
       );
     }
 
