@@ -37,48 +37,6 @@ class Hintakalenteri24h extends StatelessWidget {
         '${paikallinen.year}';
   }
 
-  void _naytaTunninTiedot(
-    BuildContext context,
-    DateTime tunti,
-    double hinta,
-  ) {
-    final alku = tunti.toLocal();
-    final loppu = alku.add(const Duration(hours: 1));
-
-    showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Tunnin sähkön hinta'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              _muotoilePaivamaara(alku),
-              style: const TextStyle(fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 12),
-            Text('Kello ${_muotoileAika(alku)}–${_muotoileAika(loppu)}'),
-            const SizedBox(height: 8),
-            Text(
-              _muotoileHinta(hinta),
-              style: Theme.of(dialogContext).textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.bold,
-                    color: _hinnanVari(dialogContext, hinta),
-                  ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Sulje'),
-          ),
-        ],
-      ),
-    );
-  }
-
   String _muotoileJakso(PorssisahkoHinta hinta) {
     final nyt = DateTime.now();
     final alku = hinta.alkaa.isBefore(nyt) && hinta.paattyy.isAfter(nyt)
@@ -138,12 +96,6 @@ class Hintakalenteri24h extends StatelessWidget {
           halvin.alkaa == hinta.alkaa &&
           halvin.paattyy == hinta.paattyy,
     );
-  }
-
-  Color _hinnanVari(BuildContext context, double hinta) {
-    if (hinta < _keskihinta * 0.9) return Colors.green;
-    if (hinta > _keskihinta * 1.1) return Colors.deepOrange;
-    return Colors.amber.shade700;
   }
 
   Color _jaksonVari(BuildContext context, PorssisahkoHinta hinta) {
@@ -305,240 +257,23 @@ class Hintakalenteri24h extends StatelessWidget {
       for (double arvo = 10; arvo <= asteikonMaksimi; arvo += 5) arvo,
     ];
 
-    const kaavionKorkeus = 150.0;
-    const palkinLeveys = 42.0;
     final tekstivari = Theme.of(context).colorScheme.onSurface;
     final taustavari = Theme.of(context).colorScheme.surfaceContainerHighest;
     final viivavari = tekstivari.withValues(alpha: 0.22);
 
-    return Container(
-      padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
-      decoration: BoxDecoration(
-        color: taustavari,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Text(
-                'c/kWh',
-                style: TextStyle(
-                  color: tekstivari,
-                  fontSize: 11,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const Spacer(),
-              Text(
-                'Tuntihinnat',
-                style: TextStyle(
-                  color: tekstivari,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 12,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-
-          // Vasen hinta-asteikko pysyy paikallaan.
-          SizedBox(
-            height: kaavionKorkeus + 30,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                SizedBox(
-                  width: 36,
-                  height: kaavionKorkeus,
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      for (final arvo in asteikkoArvot)
-                        Positioned(
-                          top: kaavionKorkeus *
-                                  (1 - arvo / asteikonMaksimi) -
-                              8,
-                          left: 0,
-                          right: 0,
-                          height: 16,
-                          child: Align(
-                            alignment: Alignment.centerRight,
-                            child: Text(
-                              arvo.toStringAsFixed(0),
-                              style: TextStyle(
-                                color: tekstivari,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                height: 1,
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 6),
-
-                // Kaaviota voi vierittää vaakasuunnassa.
-                Expanded(
-                  child: LayoutBuilder(
-                    builder: (context, constraints) {
-                      final tarvittavaLeveys =
-                          jarjestetyt.length * palkinLeveys;
-                      final kaavionLeveys =
-                          tarvittavaLeveys > constraints.maxWidth
-                              ? tarvittavaLeveys
-                              : constraints.maxWidth;
-
-                      return SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        physics: const BouncingScrollPhysics(),
-                        child: SizedBox(
-                          width: kaavionLeveys,
-                          child: Column(
-                            children: [
-                              SizedBox(
-                                height: kaavionKorkeus,
-                                child: Stack(
-                                  children: [
-                                    Positioned.fill(
-                                      child: CustomPaint(
-                                        painter: _HintaruudukkoPainter(
-                                          asteikkoArvot: asteikkoArvot,
-                                          asteikonMaksimi: asteikonMaksimi,
-                                          vari: viivavari,
-                                        ),
-                                      ),
-                                    ),
-                                    Positioned.fill(
-                                      child: Row(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.stretch,
-                                        children: [
-                                          for (int i = 0;
-                                              i < jarjestetyt.length;
-                                              i++)
-                                            SizedBox(
-                                              width: palkinLeveys,
-                                              child: Padding(
-                                                padding:
-                                                    const EdgeInsets.symmetric(
-                                                  horizontal: 3,
-                                                ),
-                                                child: GestureDetector(
-                                                  behavior:
-                                                      HitTestBehavior.opaque,
-                                                  onTap: () =>
-                                                      _naytaTunninTiedot(
-                                                    context,
-                                                    jarjestetyt[i].key,
-                                                    jarjestetyt[i].value,
-                                                  ),
-                                                  child: SizedBox.expand(
-                                                    child: Align(
-                                                      alignment: Alignment
-                                                          .bottomCenter,
-                                                      child: Tooltip(
-                                                        message:
-                                                            '${_muotoilePaivamaara(jarjestetyt[i].key)} '
-                                                            '${_muotoileAika(jarjestetyt[i].key)} '
-                                                            '${_muotoileHinta(jarjestetyt[i].value)}',
-                                                        child: Container(
-                                                          width: double.infinity,
-                                                          height: (jarjestetyt[i]
-                                                                          .value /
-                                                                      asteikonMaksimi *
-                                                                      kaavionKorkeus)
-                                                                  .clamp(
-                                                            0.0,
-                                                            kaavionKorkeus,
-                                                          ),
-                                                          decoration:
-                                                              BoxDecoration(
-                                                            color: _hinnanVari(
-                                                              context,
-                                                              jarjestetyt[i]
-                                                                  .value,
-                                                            ),
-                                                            borderRadius:
-                                                                const BorderRadius
-                                                                    .vertical(
-                                                              top: Radius
-                                                                  .circular(4),
-                                                            ),
-                                                          ),
-                                                        ),
-                                                      ),
-                                                    ),
-                                                  ),
-                                                ),
-                                              ),
-                                            ),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(height: 7),
-                              Row(
-                                children: [
-                                  for (int i = 0;
-                                      i < jarjestetyt.length;
-                                      i++)
-                                    SizedBox(
-                                      width: palkinLeveys,
-                                      child: Text(
-                                        jarjestetyt[i].key.hour % 2 == 0
-                                            ? jarjestetyt[i].key.hour.toString()
-                                            : '',
-                                        textAlign: TextAlign.center,
-                                        style: TextStyle(
-                                          color: tekstivari,
-                                          fontSize: 10,
-                                        ),
-                                      ),
-                                    ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 10),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'Halvin ${_muotoileHinta(pienin)}',
-                style: const TextStyle(
-                  color: Colors.green,
-                  fontSize: 10,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              Text(
-                'Kallein ${_muotoileHinta(suurin)}',
-                style: const TextStyle(
-                  color: Colors.deepOrange,
-                  fontSize: 10,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          _rakennaVariSelite(),
-        ],
-      ),
+    return _PainettavaHintakaavio(
+      tunnit: jarjestetyt,
+      pienin: pienin,
+      suurin: suurin,
+      asteikonMaksimi: asteikonMaksimi,
+      asteikkoArvot: asteikkoArvot,
+      tekstivari: tekstivari,
+      taustavari: taustavari,
+      viivavari: viivavari,
+      keskihinta: _keskihinta,
+      muotoileHinta: _muotoileHinta,
+      muotoileAika: _muotoileAika,
+      muotoilePaivamaara: _muotoilePaivamaara,
     );
   }
 
@@ -807,6 +542,388 @@ class Hintakalenteri24h extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Vaakasuunnassa vieritettävä kaavio, jossa hintatieto näkyy painalluksen ajan.
+class _PainettavaHintakaavio extends StatefulWidget {
+  final List<MapEntry<DateTime, double>> tunnit;
+  final double pienin;
+  final double suurin;
+  final double asteikonMaksimi;
+  final List<double> asteikkoArvot;
+  final Color tekstivari;
+  final Color taustavari;
+  final Color viivavari;
+  final double keskihinta;
+  final String Function(double) muotoileHinta;
+  final String Function(DateTime) muotoileAika;
+  final String Function(DateTime) muotoilePaivamaara;
+
+  const _PainettavaHintakaavio({
+    required this.tunnit,
+    required this.pienin,
+    required this.suurin,
+    required this.asteikonMaksimi,
+    required this.asteikkoArvot,
+    required this.tekstivari,
+    required this.taustavari,
+    required this.viivavari,
+    required this.keskihinta,
+    required this.muotoileHinta,
+    required this.muotoileAika,
+    required this.muotoilePaivamaara,
+  });
+
+  @override
+  State<_PainettavaHintakaavio> createState() =>
+      _PainettavaHintakaavioState();
+}
+
+class _PainettavaHintakaavioState extends State<_PainettavaHintakaavio> {
+  int? _painettuTunti;
+
+  Color _hinnanVari(double hinta) {
+    if (hinta < widget.keskihinta * 0.9) return Colors.green;
+    if (hinta > widget.keskihinta * 1.1) return Colors.deepOrange;
+    return Colors.amber.shade700;
+  }
+
+  void _aloitaPainallus(int indeksi) {
+    setState(() {
+      _painettuTunti = indeksi;
+    });
+  }
+
+  void _lopetaPainallus() {
+    if (_painettuTunti == null) return;
+
+    setState(() {
+      _painettuTunti = null;
+    });
+  }
+
+  Widget _rakennaPainalluksenTiedot() {
+    final indeksi = _painettuTunti;
+
+    if (indeksi == null) {
+      return const SizedBox(height: 42);
+    }
+
+    final tunti = widget.tunnit[indeksi];
+    final alku = tunti.key;
+    final loppu = alku.add(const Duration(hours: 1));
+
+    return Container(
+      height: 42,
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: Colors.blue.withValues(alpha: 0.13),
+        borderRadius: BorderRadius.circular(9),
+        border: Border.all(color: Colors.blue),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.touch_app, color: Colors.blue, size: 19),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              '${widget.muotoilePaivamaara(alku)}  '
+              '${widget.muotoileAika(alku)}–${widget.muotoileAika(loppu)}',
+              style: TextStyle(
+                color: widget.tekstivari,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          Text(
+            widget.muotoileHinta(tunti.value),
+            style: const TextStyle(
+              color: Colors.blue,
+              fontSize: 13,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const kaavionKorkeus = 150.0;
+    const palkinLeveys = 42.0;
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
+      decoration: BoxDecoration(
+        color: widget.taustavari,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Text(
+                'c/kWh',
+                style: TextStyle(
+                  color: widget.tekstivari,
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const Spacer(),
+              Text(
+                'Tuntihinnat',
+                style: TextStyle(
+                  color: widget.tekstivari,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 12,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+
+          // Hintatieto näkyy vain niin kauan kuin sormi painaa palkkia.
+          _rakennaPainalluksenTiedot(),
+
+          SizedBox(
+            height: kaavionKorkeus + 30,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Vasen hinta-asteikko pysyy paikallaan.
+                SizedBox(
+                  width: 36,
+                  height: kaavionKorkeus,
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      for (final arvo in widget.asteikkoArvot)
+                        Positioned(
+                          top: kaavionKorkeus *
+                                  (1 - arvo / widget.asteikonMaksimi) -
+                              8,
+                          left: 0,
+                          right: 0,
+                          height: 16,
+                          child: Align(
+                            alignment: Alignment.centerRight,
+                            child: Text(
+                              arvo.toStringAsFixed(0),
+                              style: TextStyle(
+                                color: widget.tekstivari,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                height: 1,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 6),
+
+                Expanded(
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final tarvittavaLeveys =
+                          widget.tunnit.length * palkinLeveys;
+                      final kaavionLeveys =
+                          tarvittavaLeveys > constraints.maxWidth
+                              ? tarvittavaLeveys
+                              : constraints.maxWidth;
+
+                      return SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        physics: const BouncingScrollPhysics(),
+                        child: SizedBox(
+                          width: kaavionLeveys,
+                          child: Column(
+                            children: [
+                              SizedBox(
+                                height: kaavionKorkeus,
+                                child: Stack(
+                                  children: [
+                                    Positioned.fill(
+                                      child: CustomPaint(
+                                        painter: _HintaruudukkoPainter(
+                                          asteikkoArvot:
+                                              widget.asteikkoArvot,
+                                          asteikonMaksimi:
+                                              widget.asteikonMaksimi,
+                                          vari: widget.viivavari,
+                                        ),
+                                      ),
+                                    ),
+                                    Positioned.fill(
+                                      child: Row(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.stretch,
+                                        children: [
+                                          for (int i = 0;
+                                              i < widget.tunnit.length;
+                                              i++)
+                                            SizedBox(
+                                              width: palkinLeveys,
+                                              child: Padding(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                  horizontal: 3,
+                                                ),
+                                                child: GestureDetector(
+                                                  behavior:
+                                                      HitTestBehavior.opaque,
+                                                  onTapDown: (_) =>
+                                                      _aloitaPainallus(i),
+                                                  onTapUp: (_) =>
+                                                      _lopetaPainallus(),
+                                                  onTapCancel:
+                                                      _lopetaPainallus,
+                                                  child: SizedBox.expand(
+                                                    child: Align(
+                                                      alignment: Alignment
+                                                          .bottomCenter,
+                                                      child: Container(
+                                                        width: double.infinity,
+                                                        height: (widget
+                                                                        .tunnit[
+                                                                            i]
+                                                                        .value /
+                                                                    widget
+                                                                        .asteikonMaksimi *
+                                                                    kaavionKorkeus)
+                                                                .clamp(
+                                                          0.0,
+                                                          kaavionKorkeus,
+                                                        ),
+                                                        decoration:
+                                                            BoxDecoration(
+                                                          color:
+                                                              _painettuTunti ==
+                                                                      i
+                                                                  ? Colors.blue
+                                                                  : _hinnanVari(
+                                                                      widget
+                                                                          .tunnit[
+                                                                              i]
+                                                                          .value,
+                                                                    ),
+                                                          borderRadius:
+                                                              const BorderRadius
+                                                                  .vertical(
+                                                            top: Radius
+                                                                .circular(4),
+                                                          ),
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: 7),
+                              Row(
+                                children: [
+                                  for (int i = 0;
+                                      i < widget.tunnit.length;
+                                      i++)
+                                    SizedBox(
+                                      width: palkinLeveys,
+                                      child: Text(
+                                        widget.tunnit[i].key.hour % 2 == 0
+                                            ? widget.tunnit[i].key.hour
+                                                .toString()
+                                            : '',
+                                        textAlign: TextAlign.center,
+                                        style: TextStyle(
+                                          color: widget.tekstivari,
+                                          fontSize: 10,
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'Halvin ${widget.muotoileHinta(widget.pienin)}',
+                style: const TextStyle(
+                  color: Colors.green,
+                  fontSize: 10,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              Text(
+                'Kallein ${widget.muotoileHinta(widget.suurin)}',
+                style: const TextStyle(
+                  color: Colors.deepOrange,
+                  fontSize: 10,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          _rakennaVariSelite(),
+        ],
+      ),
+    );
+  }
+
+  Widget _rakennaVariSelite() {
+    Widget kohta(Color vari, String teksti) {
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 12,
+            height: 12,
+            decoration: BoxDecoration(
+              color: vari,
+              borderRadius: BorderRadius.circular(3),
+            ),
+          ),
+          const SizedBox(width: 5),
+          Text(teksti, style: const TextStyle(fontSize: 11)),
+        ],
+      );
+    }
+
+    return Wrap(
+      alignment: WrapAlignment.center,
+      spacing: 14,
+      runSpacing: 8,
+      children: [
+        kohta(Colors.green, 'Halpa'),
+        kohta(Colors.amber.shade700, 'Keskihinta'),
+        kohta(Colors.deepOrange, 'Kallis'),
+      ],
     );
   }
 }
