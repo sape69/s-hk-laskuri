@@ -836,6 +836,9 @@ class _PainettavaHintakaavioState extends State<_PainettavaHintakaavio> {
                                 ),
                               ),
                               const SizedBox(height: 7),
+
+                              // Kaikki tuntinumerot samalla rivillä 0–23.
+                              // Jokainen numero on oman palkkinsa kohdalla.
                               Row(
                                 children: [
                                   for (int i = 0;
@@ -844,14 +847,14 @@ class _PainettavaHintakaavioState extends State<_PainettavaHintakaavio> {
                                     SizedBox(
                                       width: palkinLeveys,
                                       child: Text(
-                                        widget.tunnit[i].key.hour % 2 == 0
-                                            ? widget.tunnit[i].key.hour
-                                                .toString()
-                                            : '',
+                                        widget.tunnit[i].key.hour.toString(),
                                         textAlign: TextAlign.center,
+                                        maxLines: 1,
+                                        softWrap: false,
                                         style: TextStyle(
                                           color: widget.tekstivari,
                                           fontSize: 10,
+                                          height: 1,
                                         ),
                                       ),
                                     ),
