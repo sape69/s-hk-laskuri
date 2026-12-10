@@ -115,22 +115,6 @@ class _SopimusvertailuSivuState
         1;
   }
 
-  String get _jaksonNimi {
-    switch (_valittuJakso) {
-      case Vertailujakso.edellinenKuukausi:
-        return 'Edellinen kuukausi';
-
-      case Vertailujakso.kolmeKuukautta:
-        return 'Edelliset 3 kuukautta';
-
-      case Vertailujakso.kaksitoistaKuukautta:
-        return 'Edelliset 12 kuukautta';
-
-      case Vertailujakso.edellinenVuosi:
-        return 'Edellinen kalenterivuosi';
-    }
-  }
-
   String _paivamaara(DateTime paiva) {
     final p = paiva.day.toString().padLeft(2, '0');
     final k = paiva.month.toString().padLeft(2, '0');
@@ -183,10 +167,6 @@ class _SopimusvertailuSivuState
   }
 
   /// Laskee koko ajanjakson keskihinnan tuntimäärillä painotettuna.
-  ///
-  /// Päivän keskihinta kerrotaan päivän todellisella tuntimäärällä.
-  /// Näin esimerkiksi kesä- ja talviaikaan siirtyvät päivät
-  /// eivät saa virheellisesti samaa painoarvoa.
   double get _porssinKeskihinta {
     if (_paivahinnat.isEmpty) return 0;
 
@@ -229,36 +209,50 @@ class _SopimusvertailuSivuState
     return _numero(_porssiPerusmaksuController.text);
   }
 
-  double get _porssiKokonaishinta {
+  // Pörssisähkön kustannuserittely.
+
+  double get _porssiEnergiaKustannus {
+    return _jaksonKulutus * _porssinKeskihinta / 100;
+  }
+
+  double get _porssiMarginaaliKustannus {
+    return _jaksonKulutus * _marginaali / 100;
+  }
+
+  double get _porssiPerusmaksut {
+    return _kuukausienMaara * _porssiPerusmaksu;
+  }
+
+  double get _porssiEnergianKokonaishinta {
     return _porssinKeskihinta + _marginaali;
   }
 
-  double get _kiinteaKustannus {
-    final energia =
-        _jaksonKulutus * _kiinteaHinta / 100;
-
-    final perusmaksut =
-        _kuukausienMaara * _kiinteaPerusmaksu;
-
-    return energia + perusmaksut;
+  double get _porssiKokonaishinta {
+    return _porssiEnergiaKustannus +
+        _porssiMarginaaliKustannus +
+        _porssiPerusmaksut;
   }
 
-  double get _porssiKustannus {
-    final energia =
-        _jaksonKulutus * _porssiKokonaishinta / 100;
+  // Kiinteän sopimuksen kustannuserittely.
 
-    final perusmaksut =
-        _kuukausienMaara * _porssiPerusmaksu;
+  double get _kiinteaEnergiaKustannus {
+    return _jaksonKulutus * _kiinteaHinta / 100;
+  }
 
-    return energia + perusmaksut;
+  double get _kiinteaPerusmaksut {
+    return _kuukausienMaara * _kiinteaPerusmaksu;
+  }
+
+  double get _kiinteaKustannus {
+    return _kiinteaEnergiaKustannus + _kiinteaPerusmaksut;
   }
 
   double get _erotus {
-    return (_kiinteaKustannus - _porssiKustannus).abs();
+    return (_kiinteaKustannus - _porssiKokonaishinta).abs();
   }
 
   bool get _porssiEdullisempi {
-    return _porssiKustannus < _kiinteaKustannus;
+    return _porssiKokonaishinta < _kiinteaKustannus;
   }
 
   void _paivitaLaskelma() {
@@ -294,7 +288,6 @@ class _SopimusvertailuSivuState
     required TextEditingController controller,
     required String yksikko,
     required IconData kuvake,
-    bool kokonaisluku = false,
   }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
@@ -344,8 +337,10 @@ class _SopimusvertailuSivuState
               ),
             ),
           ),
+          const SizedBox(width: 8),
           Text(
             arvo,
+            textAlign: TextAlign.end,
             style: TextStyle(
               fontWeight: korostettu
                   ? FontWeight.bold
@@ -422,7 +417,7 @@ class _SopimusvertailuSivuState
           ),
           _vertailurivi(
             'Pörssisähkösopimus',
-            _euroa(_porssiKustannus),
+            _euroa(_porssiKokonaishinta),
             korostettu: true,
           ),
           const Divider(height: 24),
@@ -435,8 +430,129 @@ class _SopimusvertailuSivuState
             _hinta(_porssinKeskihinta),
           ),
           _vertailurivi(
-            'Pörssisähkön hinta marginaalilla',
-            _hinta(_porssiKokonaishinta),
+            'Pörssihinta marginaalilla',
+            _hinta(_porssiEnergianKokonaishinta),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _erittelyKortti() {
+    return _kortti(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _osioOtsikko(
+            'KUSTANNUSTEN ERITTELY',
+            Icons.receipt_long,
+          ),
+
+          const Text(
+            'PÖRSSISÄHKÖ',
+            style: TextStyle(
+              fontWeight: FontWeight.bold,
+              fontSize: 14,
+            ),
+          ),
+          const SizedBox(height: 6),
+
+          _vertailurivi(
+            'Toteutunut pörssin keskihinta',
+            _hinta(_porssinKeskihinta),
+          ),
+          _vertailurivi(
+            'Pörssisähkön energian kustannus',
+            _euroa(_porssiEnergiaKustannus),
+          ),
+          const Divider(height: 18),
+
+          _vertailurivi(
+            'Myyjän marginaali',
+            _hinta(_marginaali),
+          ),
+          _vertailurivi(
+            'Marginaalin kustannus',
+            _euroa(_porssiMarginaaliKustannus),
+          ),
+          const Divider(height: 18),
+
+          _vertailurivi(
+            'Energian kokonaishinta marginaalilla',
+            _hinta(_porssiEnergianKokonaishinta),
+            korostettu: true,
+          ),
+          _vertailurivi(
+            'Energia yhteensä',
+            _euroa(
+              _porssiEnergiaKustannus +
+                  _porssiMarginaaliKustannus,
+            ),
+            korostettu: true,
+          ),
+
+          const SizedBox(height: 12),
+          const Text(
+            'PERUSMAKSUT',
+            style: TextStyle(
+              fontWeight: FontWeight.bold,
+              fontSize: 14,
+            ),
+          ),
+          const SizedBox(height: 6),
+
+          _vertailurivi(
+            'Pörssisopimuksen perusmaksu',
+            '${_euroa(_porssiPerusmaksu)} / kk',
+          ),
+          _vertailurivi(
+            'Perusmaksut valitulta jaksolta',
+            _euroa(_porssiPerusmaksut),
+          ),
+
+          const Divider(height: 24),
+
+          _vertailurivi(
+            'PÖRSSISÄHKÖ YHTEENSÄ',
+            _euroa(_porssiKokonaishinta),
+            korostettu: true,
+          ),
+
+          const SizedBox(height: 20),
+          const Divider(),
+
+          const Text(
+            'KIINTEÄ SÄHKÖSOPIMUS',
+            style: TextStyle(
+              fontWeight: FontWeight.bold,
+              fontSize: 14,
+            ),
+          ),
+          const SizedBox(height: 6),
+
+          _vertailurivi(
+            'Kiinteä energian hinta',
+            _hinta(_kiinteaHinta),
+          ),
+          _vertailurivi(
+            'Energian kustannus',
+            _euroa(_kiinteaEnergiaKustannus),
+          ),
+          _vertailurivi(
+            'Kuukausittainen perusmaksu',
+            '${_euroa(_kiinteaPerusmaksu)} / kk',
+          ),
+          _vertailurivi(
+            'Perusmaksut valitulta jaksolta',
+            _euroa(_kiinteaPerusmaksut),
+          ),
+
+          const Divider(height: 24),
+
+          _vertailurivi(
+            'KIINTEÄ SOPIMUS YHTEENSÄ',
+            _euroa(_kiinteaKustannus),
+            korostettu: true,
           ),
         ],
       ),
@@ -703,6 +819,8 @@ class _SopimusvertailuSivuState
             _historiaKortti(),
             const SizedBox(height: 12),
             _tulosKortti(context),
+            const SizedBox(height: 12),
+            _erittelyKortti(),
           ],
 
           const SizedBox(height: 12),
