@@ -438,6 +438,156 @@ class _SopimusvertailuSivuState
     );
   }
 
+  // Rinnakkainen pylväskaavio sopimusten kokonaiskustannuksista.
+
+  Widget _vertailukaavioKortti() {
+    final suurin = _kiinteaKustannus > _porssiKokonaishinta
+        ? _kiinteaKustannus
+        : _porssiKokonaishinta;
+
+    final kiinteaKorkeus = suurin > 0
+        ? 150 * _kiinteaKustannus / suurin
+        : 0.0;
+
+    final porssiKorkeus = suurin > 0
+        ? 150 * _porssiKokonaishinta / suurin
+        : 0.0;
+
+    final kiinteaVari = Colors.blue;
+    final porssiVari = Colors.green;
+
+    return _kortti(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _osioOtsikko(
+            'KUSTANNUSTEN PYL VÄSKAAVIO'.replaceAll(' ', ''),
+            Icons.bar_chart,
+          ),
+          const Text(
+            'Sopimusten arvioidut kokonaiskulut valitulla '
+            'ajanjaksolla.',
+          ),
+          const SizedBox(height: 20),
+          SizedBox(
+            height: 205,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      Text(
+                        _euroa(_kiinteaKustannus),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 15,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Container(
+                        height: kiinteaKorkeus,
+                        width: 58,
+                        decoration: BoxDecoration(
+                          color: kiinteaVari,
+                          borderRadius: const BorderRadius.vertical(
+                            top: Radius.circular(8),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      const Text(
+                        'Kiinteä',
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      Text(
+                        _euroa(_porssiKokonaishinta),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 15,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Container(
+                        height: porssiKorkeus,
+                        width: 58,
+                        decoration: BoxDecoration(
+                          color: porssiVari,
+                          borderRadius: const BorderRadius.vertical(
+                            top: Radius.circular(8),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      const Text(
+                        'Pörssisähkö',
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          const Divider(),
+          Row(
+            children: [
+              Container(
+                width: 12,
+                height: 12,
+                decoration: BoxDecoration(
+                  color: kiinteaVari,
+                  borderRadius: BorderRadius.circular(3),
+                ),
+              ),
+              const SizedBox(width: 6),
+              const Expanded(
+                child: Text('Kiinteä sopimus'),
+              ),
+              Container(
+                width: 12,
+                height: 12,
+                decoration: BoxDecoration(
+                  color: porssiVari,
+                  borderRadius: BorderRadius.circular(3),
+                ),
+              ),
+              const SizedBox(width: 6),
+              const Expanded(
+                child: Text('Pörssisähkö'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(
+            _porssiEdullisempi
+                ? 'Pörssisähkö olisi ollut ${_euroa(_erotus)} edullisempi.'
+                : _kiinteaKustannus < _porssiKokonaishinta
+                    ? 'Kiinteä sopimus olisi ollut ${_euroa(_erotus)} edullisempi.'
+                    : 'Molempien sopimusten kustannus on sama.',
+            style: const TextStyle(
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _erittelyKortti() {
     return _kortti(
       child: Column(
@@ -447,7 +597,6 @@ class _SopimusvertailuSivuState
             'KUSTANNUSTEN ERITTELY',
             Icons.receipt_long,
           ),
-
           const Text(
             'PÖRSSISÄHKÖ',
             style: TextStyle(
@@ -456,7 +605,6 @@ class _SopimusvertailuSivuState
             ),
           ),
           const SizedBox(height: 6),
-
           _vertailurivi(
             'Toteutunut pörssin keskihinta',
             _hinta(_porssinKeskihinta),
@@ -466,7 +614,6 @@ class _SopimusvertailuSivuState
             _euroa(_porssiEnergiaKustannus),
           ),
           const Divider(height: 18),
-
           _vertailurivi(
             'Myyjän marginaali',
             _hinta(_marginaali),
@@ -476,7 +623,6 @@ class _SopimusvertailuSivuState
             _euroa(_porssiMarginaaliKustannus),
           ),
           const Divider(height: 18),
-
           _vertailurivi(
             'Energian kokonaishinta marginaalilla',
             _hinta(_porssiEnergianKokonaishinta),
@@ -490,7 +636,6 @@ class _SopimusvertailuSivuState
             ),
             korostettu: true,
           ),
-
           const SizedBox(height: 12),
           const Text(
             'PERUSMAKSUT',
@@ -500,7 +645,6 @@ class _SopimusvertailuSivuState
             ),
           ),
           const SizedBox(height: 6),
-
           _vertailurivi(
             'Pörssisopimuksen perusmaksu',
             '${_euroa(_porssiPerusmaksu)} / kk',
@@ -509,18 +653,14 @@ class _SopimusvertailuSivuState
             'Perusmaksut valitulta jaksolta',
             _euroa(_porssiPerusmaksut),
           ),
-
           const Divider(height: 24),
-
           _vertailurivi(
             'PÖRSSISÄHKÖ YHTEENSÄ',
             _euroa(_porssiKokonaishinta),
             korostettu: true,
           ),
-
           const SizedBox(height: 20),
           const Divider(),
-
           const Text(
             'KIINTEÄ SÄHKÖSOPIMUS',
             style: TextStyle(
@@ -529,7 +669,6 @@ class _SopimusvertailuSivuState
             ),
           ),
           const SizedBox(height: 6),
-
           _vertailurivi(
             'Kiinteä energian hinta',
             _hinta(_kiinteaHinta),
@@ -546,9 +685,7 @@ class _SopimusvertailuSivuState
             'Perusmaksut valitulta jaksolta',
             _euroa(_kiinteaPerusmaksut),
           ),
-
           const Divider(height: 24),
-
           _vertailurivi(
             'KIINTEÄ SOPIMUS YHTEENSÄ',
             _euroa(_kiinteaKustannus),
@@ -819,6 +956,8 @@ class _SopimusvertailuSivuState
             _historiaKortti(),
             const SizedBox(height: 12),
             _tulosKortti(context),
+            const SizedBox(height: 12),
+            _vertailukaavioKortti(),
             const SizedBox(height: 12),
             _erittelyKortti(),
           ],
