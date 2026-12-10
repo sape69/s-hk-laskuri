@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 import '../services/porssisahko_palvelu.dart';
@@ -410,7 +409,7 @@ class Hintakalenteri24h extends StatelessWidget {
               children: [
                 // Hintaskaala vasemmalla.
                 SizedBox(
-                  width: 32,
+                  width: 36,
                   height: kaavionKorkeus,
                   child: Stack(
                     clipBehavior: Clip.none,
@@ -419,17 +418,18 @@ class Hintakalenteri24h extends StatelessWidget {
                         Positioned(
                           top: kaavionKorkeus *
                                   (1 - arvo / asteikonMaksimi) -
-                              7,
+                              8,
                           left: 0,
                           right: 0,
-                          height: 14,
+                          height: 16,
                           child: Align(
                             alignment: Alignment.centerRight,
                             child: Text(
                               arvo.toStringAsFixed(0),
                               style: TextStyle(
                                 color: tekstivari,
-                                fontSize: 10,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
                                 height: 1,
                               ),
                             ),
