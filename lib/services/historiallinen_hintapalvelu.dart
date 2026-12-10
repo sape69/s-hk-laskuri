@@ -1,4 +1,3 @@
-
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
@@ -259,10 +258,10 @@ class HistoriallinenHintaPalvelu {
               ? i + _samanaikaisetHaut
               : paivat.length;
 
-      final erä = paivat.sublist(i, loppuIndeksi);
+      final era = paivat.sublist(i, loppuIndeksi);
 
       final tulokset = await Future.wait(
-        erä.map(
+        era.map(
           (paiva) => _haePaiva(
             paiva,
             ohitaValimuisti: ohitaValimuisti,
