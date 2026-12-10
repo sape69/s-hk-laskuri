@@ -1,3 +1,4 @@
+
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
@@ -7,9 +8,14 @@ class HistoriallinenPaivahinta {
   final DateTime paivamaara;
   final double keskihintaSntKwh;
 
+  /// Päivän todellinen tuntimäärä.
+  /// Huomioi myös kesä- ja talviaikaan siirtymisen.
+  final double tuntienMaara;
+
   const HistoriallinenPaivahinta({
     required this.paivamaara,
     required this.keskihintaSntKwh,
+    required this.tuntienMaara,
   });
 }
 
@@ -23,13 +29,15 @@ class HistoriallinenHintaVirhe implements Exception {
   String toString() => viesti;
 }
 
-/// Historiallisten hintojen hakeminen ja keskiarvojen laskeminen.
+/// Historiallisten tunti- ja varttihintojen hakeminen.
 class HistoriallinenHintaPalvelu {
   static const String _baseUrl =
-      'https://porssisahkovahti.fi/api/v1/keskihinnat.json';
+      'https://porssisahkovahti.fi/api/v1/hinnat.json';
 
   static const Duration _valimuistinKesto =
       Duration(hours: 1);
+
+  static const int _samanaikaisetHaut = 6;
 
   final http.Client _client;
 
@@ -39,7 +47,139 @@ class HistoriallinenHintaPalvelu {
   static final Map<String, _HistoriallinenValimuisti> _valimuisti =
       {};
 
-  /// Hakee yhden kuukauden päiväkohtaiset toteutuneet keskihinnat.
+  /// Hakee yhden päivän toteutuneet tunti- tai varttihinnat.
+  Future<HistoriallinenPaivahinta> _haePaiva(
+    DateTime paiva, {
+    bool ohitaValimuisti = false,
+  }) async {
+    final avain =
+        '${paiva.year}-'
+        '${paiva.month.toString().padLeft(2, '0')}-'
+        '${paiva.day.toString().padLeft(2, '0')}';
+
+    if (!ohitaValimuisti) {
+      final merkinta = _valimuisti[avain];
+
+      if (merkinta != null &&
+          DateTime.now().difference(merkinta.haettu) <
+              _valimuistinKesto) {
+        return merkinta.hinta;
+      }
+    }
+
+    final uri = Uri.parse(_baseUrl).replace(
+      queryParameters: {
+        'paiva': avain,
+      },
+    );
+
+    final response = await _haeVastaus(uri);
+
+    try {
+      final decoded = jsonDecode(
+        utf8.decode(response.bodyBytes),
+      );
+
+      if (decoded is! Map) {
+        throw const FormatException(
+          'Palvelimen vastaus ei ole JSON-olio.',
+        );
+      }
+
+      final json = Map<String, dynamic>.from(decoded);
+
+      final alue = json['alue']?.toString();
+
+      if (alue != null && alue != 'FI') {
+        throw const FormatException(
+          'Palvelun palauttama hinta ei ole Suomen hinta-alueelta.',
+        );
+      }
+
+      final rawHinnat = json['hinnat'];
+
+      if (rawHinnat is! List || rawHinnat.isEmpty) {
+        throw const FormatException(
+          'Päivältä ei löytynyt tuntikohtaisia hintatietoja.',
+        );
+      }
+
+      double painotettuSumma = 0;
+      double tuntienMaara = 0;
+
+      for (final item in rawHinnat) {
+        if (item is! Map) continue;
+
+        final hintarivi = Map<String, dynamic>.from(item);
+
+        final hintaArvo =
+            hintarivi['hinta'] ??
+            hintarivi['price'];
+
+        final hinta = hintaArvo is num
+            ? hintaArvo.toDouble()
+            : double.tryParse(hintaArvo?.toString() ?? '');
+
+        if (hinta == null) continue;
+
+        final alkaaArvo = hintarivi['alkaa'];
+        final paattyyArvo = hintarivi['paattyy'];
+
+        if (alkaaArvo == null || paattyyArvo == null) {
+          continue;
+        }
+
+        final alkaa = DateTime.tryParse(
+          alkaaArvo.toString(),
+        );
+
+        final paattyy = DateTime.tryParse(
+          paattyyArvo.toString(),
+        );
+
+        if (alkaa == null || paattyy == null) continue;
+
+        final kesto =
+            paattyy.difference(alkaa).inMinutes / 60.0;
+
+        if (kesto <= 0) continue;
+
+        painotettuSumma += hinta * kesto;
+        tuntienMaara += kesto;
+      }
+
+      if (tuntienMaara <= 0) {
+        throw const FormatException(
+          'Päivän hintatiedoista ei voitu laskea keskihintaa.',
+        );
+      }
+
+      final tulos = HistoriallinenPaivahinta(
+        paivamaara: DateTime(
+          paiva.year,
+          paiva.month,
+          paiva.day,
+        ),
+        keskihintaSntKwh:
+            painotettuSumma / tuntienMaara,
+        tuntienMaara: tuntienMaara,
+      );
+
+      _valimuisti[avain] = _HistoriallinenValimuisti(
+        hinta: tulos,
+        haettu: DateTime.now(),
+      );
+
+      return tulos;
+    } on FormatException catch (e) {
+      throw HistoriallinenHintaVirhe(
+        'Päivän $avain hintatietojen lukeminen epäonnistui: '
+        '${e.message}',
+      );
+    }
+  }
+
+  /// Hakee yhden kuukauden päiväkohtaiset tuntihintojen keskiarvot.
   Future<List<HistoriallinenPaivahinta>> haeKuukausi({
     required int vuosi,
     required int kuukausi,
@@ -51,56 +191,13 @@ class HistoriallinenHintaPalvelu {
       );
     }
 
-    final avain =
-        '$vuosi-${kuukausi.toString().padLeft(2, '0')}';
+    final paivia = DateTime(vuosi, kuukausi + 1, 0).day;
 
-    if (!ohitaValimuisti) {
-      final merkinta = _valimuisti[avain];
-
-      if (merkinta != null &&
-          DateTime.now().difference(merkinta.haettu) <
-              _valimuistinKesto) {
-        return merkinta.hinnat;
-      }
-    }
-
-    final uri = Uri.parse(_baseUrl).replace(
-      queryParameters: {
-        'kuukausi': avain,
-      },
+    return haeAjanjakso(
+      alku: DateTime(vuosi, kuukausi, 1),
+      loppu: DateTime(vuosi, kuukausi, paivia),
+      ohitaValimuisti: ohitaValimuisti,
     );
-
-    final response = await _haeVastaus(uri);
-
-    try {
-      final decoded = jsonDecode(
-        utf8.decode(response.bodyBytes),
-      );
-
-      final hinnat = _kasitteleVastaus(
-        decoded,
-        vuosi: vuosi,
-        kuukausi: kuukausi,
-      );
-
-      if (hinnat.isEmpty) {
-        throw const FormatException(
-          'Palvelusta ei löytynyt hintatietoja.',
-        );
-      }
-
-      _valimuisti[avain] = _HistoriallinenValimuisti(
-        hinnat: hinnat,
-        haettu: DateTime.now(),
-      );
-
-      return hinnat;
-    } on FormatException catch (e) {
-      throw HistoriallinenHintaVirhe(
-        'Historiallisten hintojen lukeminen epäonnistui: '
-        '${e.message}',
-      );
-    }
   }
 
   /// Laskee kuukauden toteutuneen keskihinnan.
@@ -116,12 +213,16 @@ class HistoriallinenHintaPalvelu {
     return _laskeKeskiarvo(hinnat);
   }
 
-  /// Hakee useamman kuukauden toteutuneet hinnat.
+  /// Hakee valitun ajanjakson päiväkohtaiset tuntihintojen keskiarvot.
   ///
-  /// Palauttaa kaikki päiväkohtaiset hinnat aikajärjestyksessä.
+  /// Päivän hinnat lasketaan kaikkien toteutuneiden tunti- tai
+  /// varttijaksojen perusteella.
+  ///
+  /// Haku tehdään enintään kuusi päivää kerrallaan rinnakkain.
   Future<List<HistoriallinenPaivahinta>> haeAjanjakso({
     required DateTime alku,
     required DateTime loppu,
+    bool ohitaValimuisti = false,
   }) async {
     if (loppu.isBefore(alku)) {
       throw const HistoriallinenHintaVirhe(
@@ -129,40 +230,47 @@ class HistoriallinenHintaPalvelu {
       );
     }
 
+    final paivat = <DateTime>[];
+
+    var nykyinen = DateTime(
+      alku.year,
+      alku.month,
+      alku.day,
+    );
+
+    final viimeinen = DateTime(
+      loppu.year,
+      loppu.month,
+      loppu.day,
+    );
+
+    while (!nykyinen.isAfter(viimeinen)) {
+      paivat.add(nykyinen);
+      nykyinen = nykyinen.add(
+        const Duration(days: 1),
+      );
+    }
+
     final kaikki = <HistoriallinenPaivahinta>[];
 
-    var vuosi = alku.year;
-    var kuukausi = alku.month;
+    for (var i = 0; i < paivat.length; i += _samanaikaisetHaut) {
+      final loppuIndeksi =
+          (i + _samanaikaisetHaut < paivat.length)
+              ? i + _samanaikaisetHaut
+              : paivat.length;
 
-    while (vuosi < loppu.year ||
-        (vuosi == loppu.year && kuukausi <= loppu.month)) {
-      final kuukaudenHinnat = await haeKuukausi(
-        vuosi: vuosi,
-        kuukausi: kuukausi,
+      final erä = paivat.sublist(i, loppuIndeksi);
+
+      final tulokset = await Future.wait(
+        erä.map(
+          (paiva) => _haePaiva(
+            paiva,
+            ohitaValimuisti: ohitaValimuisti,
+          ),
+        ),
       );
 
-      for (final hinta in kuukaudenHinnat) {
-        final paiva = hinta.paivamaara;
-
-        final kuuluuAjanjaksoon =
-            !paiva.isBefore(
-              DateTime(alku.year, alku.month, alku.day),
-            ) &&
-            !paiva.isAfter(
-              DateTime(loppu.year, loppu.month, loppu.day),
-            );
-
-        if (kuuluuAjanjaksoon) {
-          kaikki.add(hinta);
-        }
-      }
-
-      kuukausi++;
-
-      if (kuukausi > 12) {
-        kuukausi = 1;
-        vuosi++;
-      }
+      kaikki.addAll(tulokset);
     }
 
     kaikki.sort(
@@ -178,7 +286,7 @@ class HistoriallinenHintaPalvelu {
     return kaikki;
   }
 
-  /// Laskee päiväkohtaisten keskihintojen keskiarvon.
+  /// Laskee tuntimäärällä painotetun keskihinnan.
   double _laskeKeskiarvo(
     List<HistoriallinenPaivahinta> hinnat,
   ) {
@@ -188,12 +296,23 @@ class HistoriallinenHintaPalvelu {
       );
     }
 
-    final summa = hinnat.fold<double>(
-      0,
-      (summa, hinta) => summa + hinta.keskihintaSntKwh,
-    );
+    double painotettuSumma = 0;
+    double tuntienMaara = 0;
 
-    return summa / hinnat.length;
+    for (final paiva in hinnat) {
+      painotettuSumma +=
+          paiva.keskihintaSntKwh * paiva.tuntienMaara;
+
+      tuntienMaara += paiva.tuntienMaara;
+    }
+
+    if (tuntienMaara <= 0) {
+      throw const HistoriallinenHintaVirhe(
+        'Hintojen tuntimäärä ei ole kelvollinen.',
+      );
+    }
+
+    return painotettuSumma / tuntienMaara;
   }
 
   Future<http.Response> _haeVastaus(Uri uri) async {
@@ -225,116 +344,6 @@ class HistoriallinenHintaPalvelu {
     }
   }
 
-  /// Lukee API:n vastauksen.
-  ///
-  /// API voi palauttaa joko yksittäisen päivän olion,
-  /// listan päiväolioita tai listan sisältävän kääreolion.
-  List<HistoriallinenPaivahinta> _kasitteleVastaus(
-    dynamic decoded, {
-    required int vuosi,
-    required int kuukausi,
-  }) {
-    dynamic rawList;
-
-    if (decoded is List) {
-      rawList = decoded;
-    } else if (decoded is Map) {
-      final json = Map<String, dynamic>.from(decoded);
-
-      // Yksittäisen päivän vastaus.
-      if (json.containsKey('paiva') &&
-          json.containsKey('keskihinta')) {
-        rawList = [json];
-      } else {
-        // Mahdollinen lista sisältävä vastaus.
-        rawList = json['data'] ??
-            json['paivat'] ??
-            json['tulokset'] ??
-            json['hinnat'];
-      }
-    }
-
-    if (rawList is! List) {
-      throw const FormatException(
-        'Palvelimen vastauksesta ei löytynyt päiväkohtaista listaa.',
-      );
-    }
-
-    final tulos = <HistoriallinenPaivahinta>[];
-
-    for (final item in rawList) {
-      if (item is! Map) {
-        continue;
-      }
-
-      final json = Map<String, dynamic>.from(item);
-
-      // Varmistetaan, että käytetään Suomen hinta-aluetta.
-      final alue = json['alue']?.toString();
-
-      if (alue != null && alue != 'FI') {
-        continue;
-      }
-
-      final paivamaaraArvo =
-          json['paiva'] ??
-          json['paivamaara'] ??
-          json['date'] ??
-          json['pvm'];
-
-      final hintaArvo =
-          json['keskihinta'] ??
-          json['hinta'] ??
-          json['average'] ??
-          json['price'];
-
-      if (paivamaaraArvo == null || hintaArvo == null) {
-        continue;
-      }
-
-      final hinta = hintaArvo is num
-          ? hintaArvo.toDouble()
-          : double.tryParse(hintaArvo.toString());
-
-      if (hinta == null) {
-        continue;
-      }
-
-      final paivamaara = _luePaivamaara(
-        paivamaaraArvo.toString(),
-      );
-
-      if (paivamaara == null ||
-          paivamaara.year != vuosi ||
-          paivamaara.month != kuukausi) {
-        continue;
-      }
-
-      tulos.add(
-        HistoriallinenPaivahinta(
-          paivamaara: paivamaara,
-          keskihintaSntKwh: hinta,
-        ),
-      );
-    }
-
-    return tulos;
-  }
-
-  DateTime? _luePaivamaara(String arvo) {
-    try {
-      final parsed = DateTime.parse(arvo);
-
-      return DateTime(
-        parsed.year,
-        parsed.month,
-        parsed.day,
-      );
-    } catch (_) {
-      return null;
-    }
-  }
-
   /// Tyhjentää historiatietojen välimuistin.
   void tyhjennaValimuisti() {
     _valimuisti.clear();
@@ -346,11 +355,11 @@ class HistoriallinenHintaPalvelu {
 }
 
 class _HistoriallinenValimuisti {
-  final List<HistoriallinenPaivahinta> hinnat;
+  final HistoriallinenPaivahinta hinta;
   final DateTime haettu;
 
   const _HistoriallinenValimuisti({
-    required this.hinnat,
+    required this.hinta,
     required this.haettu,
   });
 }
