@@ -1,11 +1,8 @@
 
 import 'package:flutter/material.dart';
 
-import '../data/laite_presetit.dart';
-import '../models/tallennettu_laite.dart';
 import '../services/laskenta_palvelu.dart';
 import '../widgets/laskurin_saatimet.dart';
-import '../widgets/laitevalitsin.dart';
 import '../widgets/tulos_kortti.dart';
 
 /// Erillinen sähkönkulutuksen ja kustannusten laskurisivu.
@@ -21,7 +18,7 @@ class _SahkonkulutusSivuState extends State<SahkonkulutusSivu> {
   late final TextEditingController _tehoController;
   late final TextEditingController _hintaController;
 
-  String _valittuLaite = 'Sauna';
+  String _valittuLaite = 'Oma laite';
 
   double _tehoW = 6000;
   double _tunnitPaivassa = 1.5;
@@ -136,15 +133,7 @@ class _SahkonkulutusSivuState extends State<SahkonkulutusSivu> {
 
     setState(() {
       _tehoW = rajattu;
-
-      if (_valittuLaite != 'Oma laite' &&
-          !oletusPresetit.any(
-            (preset) =>
-                preset.nimi == _valittuLaite &&
-                preset.tehoW == rajattu,
-          )) {
-        _valittuLaite = 'Oma laite';
-      }
+      _valittuLaite = 'Oma laite';
     });
   }
 
@@ -167,16 +156,6 @@ class _SahkonkulutusSivuState extends State<SahkonkulutusSivu> {
     });
   }
 
-  void _valitsePreset(LaitePreset preset) {
-    setState(() {
-      _valittuLaite = preset.nimi;
-      _tehoW = preset.tehoW;
-      _tunnitPaivassa = preset.tunnitPaivassa;
-    });
-
-    _synkronoiTehoKentta(preset.tehoW);
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -188,8 +167,6 @@ class _SahkonkulutusSivuState extends State<SahkonkulutusSivu> {
         padding: const EdgeInsets.all(16),
         children: [
           _esittely(context),
-          const SizedBox(height: 16),
-          _laitevalinnat(context),
           const SizedBox(height: 16),
           _laskurinAsetukset(context),
           const SizedBox(height: 16),
@@ -229,54 +206,9 @@ class _SahkonkulutusSivuState extends State<SahkonkulutusSivu> {
             ),
             const SizedBox(height: 10),
             const Text(
-              'Laske yksittäisen sähkölaitteen kulutus ja '
-              'kustannukset. Voit muuttaa laitteen tehoa, '
-              'käyttöaikaa ja sähkön hintaa.',
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _laitevalinnat(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'VALITSE SÄHKÖLAITE',
-              style: TextStyle(
-                fontWeight: FontWeight.bold,
-                letterSpacing: 0.5,
-              ),
-            ),
-            const SizedBox(height: 14),
-            Laitevalitsin(
-              presetit: oletusPresetit,
-              valittuLaite: _valittuLaite,
-              onValitse: _valitsePreset,
-              onLisaaUusi: () {
-                setState(() {
-                  _valittuLaite = 'Oma laite';
-                });
-
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text(
-                      'Voit syöttää oman laitteen tehon ja '
-                      'käyttöajan alla oleviin säätimiin.',
-                    ),
-                  ),
-                );
-              },
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Valittu laite: $_valittuLaite',
-              style: Theme.of(context).textTheme.bodySmall,
+              'Syötä sähkölaitteen teho, käyttöaika ja sähkön '
+              'hinta. Laskuri näyttää laitteen kulutuksen '
+              'ja kustannukset valitulla aikavälillä.',
             ),
           ],
         ),
