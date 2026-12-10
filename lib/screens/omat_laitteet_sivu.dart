@@ -305,12 +305,6 @@ class _OmatLaitteetSivuState extends State<OmatLaitteetSivu> {
                   onMuokkaa: _muokkaaLaite,
                   onPoista: _poistaLaite,
                 ),
-                const SizedBox(height: 12),
-                OutlinedButton.icon(
-                  onPressed: _palautaOletukset,
-                  icon: const Icon(Icons.restore),
-                  label: const Text('Palauta oletuslaitteet'),
-                ),
               ],
             ),
     );
