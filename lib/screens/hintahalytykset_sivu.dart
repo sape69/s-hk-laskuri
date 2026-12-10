@@ -204,39 +204,6 @@ class _HintahalytyksetSivuState extends State<HintahalytyksetSivu> {
                 ],
               ),
             ),
-          const SizedBox(height: 16),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Row(
-                    children: [
-                      Icon(Icons.info_outline),
-                      SizedBox(width: 8),
-                      Text(
-                        'HUOMIOITAVAA',
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  const Text(
-                    '• Halpahälytys ilmoittaa, kun hinta alittaa '
-                    'asettamasi rajan.\n\n'
-                    '• Kallishälytys ilmoittaa, kun hinta ylittää '
-                    'asettamasi rajan.\n\n'
-                    '• Sama hintajakso aiheuttaa kummallekin '
-                    'hälytykselle enintään yhden ilmoituksen.\n\n'
-                    '• Puhelimen ilmoitusluvan täytyy olla sallittu.',
-                  ),
-                ],
-              ),
-            ),
-          ),
         ],
       ),
     );
