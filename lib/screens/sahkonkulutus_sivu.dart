@@ -1,6 +1,6 @@
-
 import 'package:flutter/material.dart';
 
+import '../models/tallennettu_laite.dart';
 import '../services/laskenta_palvelu.dart';
 import '../widgets/laskurin_saatimet.dart';
 import '../widgets/tulos_kortti.dart';
