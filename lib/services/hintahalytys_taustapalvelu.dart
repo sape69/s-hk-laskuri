@@ -12,9 +12,6 @@ const String hintahalytysTaustaTehtava =
     'sahkolaskuri_hintahalytys_tausta';
 
 /// Androidin käynnistämä taustatehtävien käsittelijä.
-///
-/// Tämän funktion täytyy olla ylimmällä tasolla,
-/// jotta Workmanager pystyy käynnistämään sen erillisessä isolaatissa.
 @pragma('vm:entry-point')
 void hintahalytysTaustaKasittelija() {
   Workmanager().executeTask((task, inputData) async {
@@ -29,7 +26,7 @@ void hintahalytysTaustaKasittelija() {
 
       // Taustalla ei pyydetä lupaa uudelleen.
       await ilmoitusPalvelu.alusta(
-        pyydäIlmoituslupaa: false,
+        pyydaIlmoituslupaa: false,
       );
 
       final asetukset = await ilmoitusPalvelu.haeAsetukset();
@@ -51,7 +48,7 @@ void hintahalytysTaustaKasittelija() {
 
         await ilmoitusPalvelu.tarkistaHinta(
           hinnat,
-          pyydäIlmoituslupaa: false,
+          pyydaIlmoituslupaa: false,
         );
       } finally {
         hintaPalvelu.dispose();
