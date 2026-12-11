@@ -8,6 +8,7 @@ import '../services/porssisahko_palvelu.dart';
 
 /// Koko vuorokauden varttihinnat 15 minuutin jaksoissa.
 class VarttihinnatKortti extends StatefulWidget {
+  final PorssisahkoPaiva? eilen;
   final PorssisahkoPaiva? tanaan;
   final PorssisahkoPaiva? huominen;
   final bool ladataan;
@@ -15,6 +16,7 @@ class VarttihinnatKortti extends StatefulWidget {
 
   const VarttihinnatKortti({
     super.key,
+    required this.eilen,
     required this.tanaan,
     required this.huominen,
     required this.ladataan,
@@ -27,7 +29,9 @@ class VarttihinnatKortti extends StatefulWidget {
 }
 
 class _VarttihinnatKorttiState extends State<VarttihinnatKortti> {
-  bool _naytaHuominen = false;
+  // 0 = eilen, 1 = tänään, 2 = huomenna.
+  int _valittuPaiva = 1;
+
   int? _valittuVartti;
   bool _kosketusAktiivinen = false;
 
@@ -41,7 +45,7 @@ class _VarttihinnatKorttiState extends State<VarttihinnatKortti> {
     _kellonPaivitys = Timer.periodic(
       const Duration(seconds: 30),
       (_) {
-        if (mounted && !_naytaHuominen) {
+        if (mounted && _valittuPaiva == 1) {
           setState(() {});
         }
       },
@@ -54,10 +58,19 @@ class _VarttihinnatKorttiState extends State<VarttihinnatKortti> {
     super.dispose();
   }
 
+  PorssisahkoPaiva? get _valittuPaivaData {
+    switch (_valittuPaiva) {
+      case 0:
+        return widget.eilen;
+      case 2:
+        return widget.huominen;
+      default:
+        return widget.tanaan;
+    }
+  }
+
   List<PorssisahkoHinta> get _hinnat {
-    final paiva = _naytaHuominen
-        ? widget.huominen
-        : widget.tanaan;
+    final paiva = _valittuPaivaData;
 
     if (paiva == null) return [];
 
@@ -68,8 +81,9 @@ class _VarttihinnatKorttiState extends State<VarttihinnatKortti> {
   }
 
   /// Selvittää, mikä vartti on parhaillaan meneillään.
+  /// Korostus näkyy vain tämän päivän kaaviossa.
   int? get _nykyinenVarttiIndeksi {
-    if (_naytaHuominen) return null;
+    if (_valittuPaiva != 1) return null;
 
     final hinnat = _hinnat;
     if (hinnat.isEmpty) return null;
@@ -131,6 +145,7 @@ class _VarttihinnatKorttiState extends State<VarttihinnatKortti> {
   String _muotoilePaivamaara(String paivamaara) {
     try {
       final pvm = DateTime.parse(paivamaara);
+
       return '${pvm.day.toString().padLeft(2, '0')}.'
           '${pvm.month.toString().padLeft(2, '0')}.'
           '${pvm.year}';
@@ -147,11 +162,20 @@ class _VarttihinnatKorttiState extends State<VarttihinnatKortti> {
     return (suurin / 5).ceil() * 5.0;
   }
 
-  void _valitsePaiva(bool huominen) {
-    if (huominen && widget.huominen == null) return;
+  void _valitsePaiva(int paiva) {
+    if (paiva == 0 &&
+        (widget.eilen == null || widget.eilen!.hinnat.isEmpty)) {
+      return;
+    }
+
+    if (paiva == 2 &&
+        (widget.huominen == null ||
+            widget.huominen!.hinnat.isEmpty)) {
+      return;
+    }
 
     setState(() {
-      _naytaHuominen = huominen;
+      _valittuPaiva = paiva;
       _valittuVartti = null;
       _kosketusAktiivinen = false;
     });
@@ -190,40 +214,63 @@ class _VarttihinnatKorttiState extends State<VarttihinnatKortti> {
     });
   }
 
+  Widget _paivaPainike({
+    required String teksti,
+    required int paiva,
+    required bool saatavilla,
+  }) {
+    final valittu = _valittuPaiva == paiva;
+
+    if (!saatavilla) {
+      return Expanded(
+        child: OutlinedButton(
+          onPressed: null,
+          child: Text(teksti),
+        ),
+      );
+    }
+
+    return Expanded(
+      child: valittu
+          ? FilledButton(
+              onPressed: () => _valitsePaiva(paiva),
+              child: Text(teksti),
+            )
+          : OutlinedButton(
+              onPressed: () => _valitsePaiva(paiva),
+              child: Text(teksti),
+            ),
+    );
+  }
+
   Widget _rakennaPaivavalinta(BuildContext context) {
+    final eilenSaatavilla =
+        widget.eilen != null && widget.eilen!.hinnat.isNotEmpty;
+
+    final tanaanSaatavilla =
+        widget.tanaan != null && widget.tanaan!.hinnat.isNotEmpty;
+
     final huominenSaatavilla =
-        widget.huominen != null &&
-        widget.huominen!.hinnat.isNotEmpty;
+        widget.huominen != null && widget.huominen!.hinnat.isNotEmpty;
 
     return Row(
       children: [
-        Expanded(
-          child: _naytaHuominen
-              ? OutlinedButton(
-                  onPressed: () => _valitsePaiva(false),
-                  child: const Text('Tänään'),
-                )
-              : FilledButton(
-                  onPressed: () => _valitsePaiva(false),
-                  child: const Text('Tänään'),
-                ),
+        _paivaPainike(
+          teksti: 'Eilen',
+          paiva: 0,
+          saatavilla: eilenSaatavilla,
         ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: huominenSaatavilla
-              ? (_naytaHuominen
-                  ? FilledButton(
-                      onPressed: () => _valitsePaiva(true),
-                      child: const Text('Huomenna'),
-                    )
-                  : OutlinedButton(
-                      onPressed: () => _valitsePaiva(true),
-                      child: const Text('Huomenna'),
-                    ))
-              : const OutlinedButton(
-                  onPressed: null,
-                  child: Text('Huomenna'),
-                ),
+        const SizedBox(width: 6),
+        _paivaPainike(
+          teksti: 'Tänään',
+          paiva: 1,
+          saatavilla: tanaanSaatavilla,
+        ),
+        const SizedBox(width: 6),
+        _paivaPainike(
+          teksti: 'Huomenna',
+          paiva: 2,
+          saatavilla: huominenSaatavilla,
         ),
       ],
     );
@@ -336,6 +383,19 @@ class _VarttihinnatKorttiState extends State<VarttihinnatKortti> {
     final hinnat = _hinnat;
 
     if (hinnat.isEmpty) {
+      String ilmoitus;
+
+      switch (_valittuPaiva) {
+        case 0:
+          ilmoitus = 'Eilisen varttihintoja ei ole saatavilla.';
+          break;
+        case 2:
+          ilmoitus = 'Huomisen hinnat eivät ole vielä saatavilla.';
+          break;
+        default:
+          ilmoitus = 'Tämän päivän varttihintoja ei ole saatavilla.';
+      }
+
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 30),
         child: Column(
@@ -343,9 +403,7 @@ class _VarttihinnatKorttiState extends State<VarttihinnatKortti> {
             const Icon(Icons.schedule, size: 36),
             const SizedBox(height: 8),
             Text(
-              _naytaHuominen
-                  ? 'Huomisen hinnat eivät ole vielä saatavilla.'
-                  : 'Tämän päivän varttihintoja ei ole saatavilla.',
+              ilmoitus,
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 12),
@@ -518,9 +576,7 @@ class _VarttihinnatKorttiState extends State<VarttihinnatKortti> {
 
   @override
   Widget build(BuildContext context) {
-    final paiva = _naytaHuominen
-        ? widget.huominen
-        : widget.tanaan;
+    final paiva = _valittuPaivaData;
 
     final paivamaara = paiva == null
         ? null
@@ -541,7 +597,7 @@ class _VarttihinnatKorttiState extends State<VarttihinnatKortti> {
             ),
             const SizedBox(height: 14),
             _rakennaPaivavalinta(context),
-            if (!_naytaHuominen && widget.huominen == null)
+            if (_valittuPaiva == 1 && widget.huominen == null)
               const Padding(
                 padding: EdgeInsets.only(top: 7),
                 child: Text(
@@ -650,6 +706,7 @@ class _VarttihintaPainter extends CustomPainter {
 
     for (int i = 0; i < hinnat.length; i++) {
       final hinta = hinnat[i].hintaSntKwh;
+
       final palkinKorkeus =
           (hinta / maksimi * size.height).clamp(0.0, size.height);
 
