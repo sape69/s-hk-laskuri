@@ -1,0 +1,601 @@
+
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+
+import '../services/porssisahko_palvelu.dart';
+
+/// Koko vuorokauden varttihinnat 15 minuutin jaksoissa.
+class VarttihinnatKortti extends StatefulWidget {
+  final PorssisahkoPaiva? tanaan;
+  final PorssisahkoPaiva? huominen;
+  final bool ladataan;
+  final VoidCallback onPaivita;
+
+  const VarttihinnatKortti({
+    super.key,
+    required this.tanaan,
+    required this.huominen,
+    required this.ladataan,
+    required this.onPaivita,
+  });
+
+  @override
+  State<VarttihinnatKortti> createState() =>
+      _VarttihinnatKorttiState();
+}
+
+class _VarttihinnatKorttiState extends State<VarttihinnatKortti> {
+  bool _naytaHuominen = false;
+  int? _valittuVartti;
+
+  List<PorssisahkoHinta> get _hinnat {
+    final paiva = _naytaHuominen
+        ? widget.huominen
+        : widget.tanaan;
+
+    if (paiva == null) return [];
+
+    final tulos = [...paiva.hinnat]
+      ..sort((a, b) => a.alkaa.compareTo(b.alkaa));
+
+    return tulos;
+  }
+
+  double get _keskihinta {
+    final hinnat = _hinnat;
+    if (hinnat.isEmpty) return 0;
+
+    return hinnat.fold<double>(
+          0,
+          (summa, hinta) => summa + hinta.hintaSntKwh,
+        ) /
+        hinnat.length;
+  }
+
+  double get _pieninHinta {
+    final hinnat = _hinnat;
+    if (hinnat.isEmpty) return 0;
+
+    return hinnat
+        .map((hinta) => hinta.hintaSntKwh)
+        .reduce(math.min);
+  }
+
+  double get _suurinHinta {
+    final hinnat = _hinnat;
+    if (hinnat.isEmpty) return 0;
+
+    return hinnat
+        .map((hinta) => hinta.hintaSntKwh)
+        .reduce(math.max);
+  }
+
+  String _muotoileHinta(double hinta) {
+    return '${hinta.toStringAsFixed(2).replaceAll('.', ',')} c/kWh';
+  }
+
+  String _muotoileAika(DateTime aika) {
+    final paikallinen = aika.toLocal();
+
+    return '${paikallinen.hour.toString().padLeft(2, '0')}:'
+        '${paikallinen.minute.toString().padLeft(2, '0')}';
+  }
+
+  String _muotoilePaivamaara(String paivamaara) {
+    try {
+      final pvm = DateTime.parse(paivamaara);
+      return '${pvm.day.toString().padLeft(2, '0')}.'
+          '${pvm.month.toString().padLeft(2, '0')}.'
+          '${pvm.year}';
+    } catch (_) {
+      return paivamaara;
+    }
+  }
+
+  double get _asteikonMaksimi {
+    final suurin = _suurinHinta;
+
+    if (suurin <= 5) return 5;
+
+    return (suurin / 5).ceil() * 5.0;
+  }
+
+  Color _hinnanVari(double hinta) {
+    final keski = _keskihinta;
+
+    if (hinta < keski * 0.9) {
+      return Colors.green;
+    }
+
+    if (hinta > keski * 1.1) {
+      return Colors.redAccent;
+    }
+
+    return Colors.amber.shade700;
+  }
+
+  void _valitsePaiva(bool huominen) {
+    if (huominen && widget.huominen == null) return;
+
+    setState(() {
+      _naytaHuominen = huominen;
+      _valittuVartti = null;
+    });
+  }
+
+  void _valitseVartti(double paikallinenX, double leveys) {
+    final hinnat = _hinnat;
+
+    if (hinnat.isEmpty || leveys <= 0) return;
+
+    final indeksi =
+        (paikallinenX / leveys * hinnat.length).floor();
+
+    final rajattu = indeksi.clamp(0, hinnat.length - 1);
+
+    setState(() {
+      _valittuVartti = rajattu;
+    });
+  }
+
+  Widget _rakennaPaivavalinta(BuildContext context) {
+    final huominenSaatavilla =
+        widget.huominen != null &&
+        widget.huominen!.hinnat.isNotEmpty;
+
+    return Row(
+      children: [
+        Expanded(
+          child: _naytaHuominen
+              ? OutlinedButton(
+                  onPressed: () => _valitsePaiva(false),
+                  child: const Text('Tänään'),
+                )
+              : FilledButton(
+                  onPressed: () => _valitsePaiva(false),
+                  child: const Text('Tänään'),
+                ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: huominenSaatavilla
+              ? (_naytaHuominen
+                  ? FilledButton(
+                      onPressed: () => _valitsePaiva(true),
+                      child: const Text('Huomenna'),
+                    )
+                  : OutlinedButton(
+                      onPressed: () => _valitsePaiva(true),
+                      child: const Text('Huomenna'),
+                    ))
+              : const OutlinedButton(
+                  onPressed: null,
+                  child: Text('Huomenna'),
+                ),
+        ),
+      ],
+    );
+  }
+
+  Widget _rakennaValittuHintatieto() {
+    final hinnat = _hinnat;
+    final indeksi = _valittuVartti;
+
+    if (indeksi == null ||
+        indeksi < 0 ||
+        indeksi >= hinnat.length) {
+      return const SizedBox(
+        height: 43,
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: Text(
+            'Valitse vartti kaaviosta nähdäksesi hinnan',
+            style: TextStyle(fontSize: 12),
+          ),
+        ),
+      );
+    }
+
+    final hinta = hinnat[indeksi];
+
+    return SizedBox(
+      height: 43,
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Text(
+          '${_muotoileAika(hinta.alkaa)}–'
+          '${_muotoileAika(hinta.paattyy)}'
+          '  ·  ${_muotoileHinta(hinta.hintaSntKwh)}'
+          '  ·  ${hinta.hintaSntKwh > _keskihinta ? 'Kallis' : hinta.hintaSntKwh < _keskihinta ? 'Edullinen' : 'Keskihinta'}',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            fontWeight: FontWeight.w600,
+            fontSize: 13,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _rakennaKaavio(BuildContext context) {
+    final hinnat = _hinnat;
+
+    if (hinnat.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 30),
+        child: Column(
+          children: [
+            const Icon(Icons.schedule, size: 36),
+            const SizedBox(height: 8),
+            Text(
+              _naytaHuominen
+                  ? 'Huomisen hinnat eivät ole vielä saatavilla.'
+                  : 'Tämän päivän varttihintoja ei ole saatavilla.',
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: widget.ladataan ? null : widget.onPaivita,
+              icon: const Icon(Icons.refresh),
+              label: const Text('Päivitä hinnat'),
+            ),
+          ],
+        ),
+      );
+    }
+
+    const kaavionKorkeus = 205.0;
+    const vasenReuna = 31.0;
+
+    final maksimi = _asteikonMaksimi;
+    final keski = _keskihinta;
+
+    final tekstiVari = Theme.of(context).colorScheme.onSurface;
+    final viivaVari = tekstiVari.withValues(alpha: 0.20);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _rakennaValittuHintatieto(),
+        SizedBox(
+          height: kaavionKorkeus + 27,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final kaavionLeveys =
+                  math.max(1.0, constraints.maxWidth - vasenReuna);
+
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SizedBox(
+                    width: vasenReuna,
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        for (double arvo = 0;
+                            arvo <= maksimi;
+                            arvo += maksimi <= 5 ? 1 : 5)
+                          Positioned(
+                            top: kaavionKorkeus *
+                                    (1 - arvo / maksimi) -
+                                7,
+                            left: 0,
+                            right: 4,
+                            child: Text(
+                              arvo.toStringAsFixed(0),
+                              textAlign: TextAlign.right,
+                              style: TextStyle(
+                                color: tekstiVari.withValues(alpha: 0.65),
+                                fontSize: 10,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  Expanded(
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTapDown: (details) {
+                        _valitseVartti(
+                          details.localPosition.dx,
+                          kaavionLeveys,
+                        );
+                      },
+                      onHorizontalDragUpdate: (details) {
+                        _valitseVartti(
+                          details.localPosition.dx,
+                          kaavionLeveys,
+                        );
+                      },
+                      child: Column(
+                        children: [
+                          SizedBox(
+                            height: kaavionKorkeus,
+                            width: double.infinity,
+                            child: CustomPaint(
+                              painter: _VarttihintaPainter(
+                                hinnat: hinnat,
+                                maksimi: maksimi,
+                                keski: keski,
+                                viivaVari: viivaVari,
+                                valittuIndeksi: _valittuVartti,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 5),
+                          SizedBox(
+                            height: 22,
+                            child: Row(
+                              mainAxisAlignment:
+                                  MainAxisAlignment.spaceBetween,
+                              children: [
+                                for (final tunti in [
+                                  '00',
+                                  '06',
+                                  '12',
+                                  '18',
+                                  '24',
+                                ])
+                                  Text(
+                                    tunti,
+                                    style: TextStyle(
+                                      color: tekstiVari.withValues(
+                                        alpha: 0.70,
+                                      ),
+                                      fontSize: 10,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _rakennaSelite() {
+    Widget kohta(Color vari, String teksti) {
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 10,
+            height: 10,
+            decoration: BoxDecoration(
+              color: vari,
+              borderRadius: BorderRadius.circular(3),
+            ),
+          ),
+          const SizedBox(width: 5),
+          Text(
+            teksti,
+            style: const TextStyle(fontSize: 11),
+          ),
+        ],
+      );
+    }
+
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      spacing: 10,
+      runSpacing: 8,
+      children: [
+        kohta(Colors.green, 'Edullinen'),
+        kohta(Colors.amber.shade700, 'Keskihinta'),
+        kohta(Colors.redAccent, 'Kallis'),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final paiva = _naytaHuominen
+        ? widget.huominen
+        : widget.tanaan;
+
+    final paivamaara = paiva == null
+        ? null
+        : _muotoilePaivamaara(paiva.paivamaara);
+
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Vartin hinnat, c/kWh',
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+            ),
+            const SizedBox(height: 14),
+            _rakennaPaivavalinta(context),
+            if (!_naytaHuominen && widget.huominen == null)
+              const Padding(
+                padding: EdgeInsets.only(top: 7),
+                child: Text(
+                  'Huomisen hinnat julkaistaan yleensä noin klo 14.',
+                  style: TextStyle(fontSize: 11),
+                ),
+              ),
+            if (paivamaara != null) ...[
+              const SizedBox(height: 12),
+              Text(
+                paivamaara,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ],
+            const SizedBox(height: 8),
+            _rakennaKaavio(context),
+            if (_hinnat.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'Ka. ${_muotoileHinta(_keskihinta)}',
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  Text(
+                    'Min. ${_muotoileHinta(_pieninHinta)}',
+                    style: const TextStyle(
+                      color: Colors.green,
+                      fontSize: 11,
+                    ),
+                  ),
+                  Text(
+                    'Max. ${_muotoileHinta(_suurinHinta)}',
+                    style: const TextStyle(
+                      color: Colors.redAccent,
+                      fontSize: 11,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              _rakennaSelite(),
+            ],
+            if (widget.ladataan)
+              const Padding(
+                padding: EdgeInsets.only(top: 12),
+                child: LinearProgressIndicator(),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Piirtää kaikki päivän 15 minuutin hintapalkit samaan kaavioon.
+class _VarttihintaPainter extends CustomPainter {
+  final List<PorssisahkoHinta> hinnat;
+  final double maksimi;
+  final double keski;
+  final Color viivaVari;
+  final int? valittuIndeksi;
+
+  const _VarttihintaPainter({
+    required this.hinnat,
+    required this.maksimi,
+    required this.keski,
+    required this.viivaVari,
+    required this.valittuIndeksi,
+  });
+
+  Color _vari(double hinta) {
+    if (hinta < keski * 0.9) return Colors.green;
+    if (hinta > keski * 1.1) return Colors.redAccent;
+    return Colors.amber.shade700;
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (hinnat.isEmpty || maksimi <= 0) return;
+
+    final ruudukkoMaali = Paint()
+      ..color = viivaVari
+      ..strokeWidth = 0.8;
+
+    // Hintaviivat 0, 5, 10, 15 jne.
+    final askel = maksimi <= 5 ? 1.0 : 5.0;
+
+    for (double arvo = 0; arvo <= maksimi; arvo += askel) {
+      final y = size.height - (arvo / maksimi * size.height);
+
+      canvas.drawLine(
+        Offset(0, y),
+        Offset(size.width, y),
+        ruudukkoMaali,
+      );
+    }
+
+    final askelLeveys = size.width / hinnat.length;
+    final palkinLeveys = math.max(1.0, askelLeveys * 0.72);
+
+    for (int i = 0; i < hinnat.length; i++) {
+      final hinta = hinnat[i].hintaSntKwh;
+      final palkinKorkeus =
+          (hinta / maksimi * size.height).clamp(0.0, size.height);
+
+      final vasen = i * askelLeveys +
+          (askelLeveys - palkinLeveys) / 2;
+
+      final oikea = vasen + palkinLeveys;
+      final yla = size.height - palkinKorkeus;
+
+      final valittu = valittuIndeksi == i;
+
+      final palkkiMaali = Paint()
+        ..color = valittu ? Colors.blue : _vari(hinta)
+        ..style = PaintingStyle.fill;
+
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTRB(vasen, yla, oikea, size.height),
+          const Radius.circular(1.5),
+        ),
+        palkkiMaali,
+      );
+
+      if (valittu) {
+        final valintaMaali = Paint()
+          ..color = Colors.blue
+          ..strokeWidth = 1.5;
+
+        canvas.drawLine(
+          Offset((vasen + oikea) / 2, 0),
+          Offset((vasen + oikea) / 2, size.height),
+          valintaMaali,
+        );
+      }
+    }
+
+    // Päivän keskihinnan katkoviiva.
+    final keskiY = size.height -
+        (keski / maksimi * size.height).clamp(0.0, size.height);
+
+    final keskiMaali = Paint()
+      ..color = Colors.white.withValues(alpha: 0.85)
+      ..strokeWidth = 1.5;
+
+    const katkoviivanPituus = 7.0;
+    const vali = 5.0;
+
+    for (double x = 0; x < size.width; x += katkoviivanPituus + vali) {
+      canvas.drawLine(
+        Offset(x, keskiY),
+        Offset(
+          math.min(x + katkoviivanPituus, size.width),
+          keskiY,
+        ),
+        keskiMaali,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _VarttihintaPainter oldDelegate) {
+    return oldDelegate.hinnat != hinnat ||
+        oldDelegate.maksimi != maksimi ||
+        oldDelegate.keski != keski ||
+        oldDelegate.viivaVari != viivaVari ||
+        oldDelegate.valittuIndeksi != valittuIndeksi;
+  }
+}
