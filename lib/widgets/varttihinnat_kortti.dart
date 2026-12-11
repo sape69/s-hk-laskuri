@@ -28,6 +28,7 @@ class VarttihinnatKortti extends StatefulWidget {
 class _VarttihinnatKorttiState extends State<VarttihinnatKortti> {
   bool _naytaHuominen = false;
   int? _valittuVartti;
+  bool _kosketusAktiivinen = false;
 
   List<PorssisahkoHinta> get _hinnat {
     final paiva = _naytaHuominen
@@ -101,29 +102,17 @@ class _VarttihinnatKorttiState extends State<VarttihinnatKortti> {
     return (suurin / 5).ceil() * 5.0;
   }
 
-  Color _hinnanVari(double hinta) {
-    final keski = _keskihinta;
-
-    if (hinta < keski * 0.9) {
-      return Colors.green;
-    }
-
-    if (hinta > keski * 1.1) {
-      return Colors.redAccent;
-    }
-
-    return Colors.amber.shade700;
-  }
-
   void _valitsePaiva(bool huominen) {
     if (huominen && widget.huominen == null) return;
 
     setState(() {
       _naytaHuominen = huominen;
       _valittuVartti = null;
+      _kosketusAktiivinen = false;
     });
   }
 
+  /// Valitsee sen vartin, jonka kohdalla sormi on.
   void _valitseVartti(double paikallinenX, double leveys) {
     final hinnat = _hinnat;
 
@@ -134,8 +123,25 @@ class _VarttihinnatKorttiState extends State<VarttihinnatKortti> {
 
     final rajattu = indeksi.clamp(0, hinnat.length - 1);
 
+    if (_valittuVartti == rajattu && _kosketusAktiivinen) {
+      return;
+    }
+
     setState(() {
       _valittuVartti = rajattu;
+      _kosketusAktiivinen = true;
+    });
+  }
+
+  /// Sulkee hintatietoikkunan, kun sormi nostetaan.
+  void _lopetaKosketus() {
+    if (!_kosketusAktiivinen && _valittuVartti == null) {
+      return;
+    }
+
+    setState(() {
+      _kosketusAktiivinen = false;
+      _valittuVartti = null;
     });
   }
 
@@ -178,43 +184,105 @@ class _VarttihinnatKorttiState extends State<VarttihinnatKortti> {
     );
   }
 
+  /// Sormella valitun vartin avautuva hintatietoikkuna.
   Widget _rakennaValittuHintatieto() {
     final hinnat = _hinnat;
     final indeksi = _valittuVartti;
 
-    if (indeksi == null ||
+    if (!_kosketusAktiivinen ||
+        indeksi == null ||
         indeksi < 0 ||
         indeksi >= hinnat.length) {
-      return const SizedBox(
-        height: 43,
-        child: Align(
-          alignment: Alignment.centerLeft,
-          child: Text(
-            'Valitse vartti kaaviosta nähdäksesi hinnan',
-            style: TextStyle(fontSize: 12),
-          ),
-        ),
-      );
+      return const SizedBox.shrink();
     }
 
     final hinta = hinnat[indeksi];
+    final alku = hinta.alkaa.toLocal();
+    final loppu = hinta.paattyy.toLocal();
 
-    return SizedBox(
-      height: 43,
-      child: Align(
-        alignment: Alignment.centerLeft,
-        child: Text(
-          '${_muotoileAika(hinta.alkaa)}–'
-          '${_muotoileAika(hinta.paattyy)}'
-          '  ·  ${_muotoileHinta(hinta.hintaSntKwh)}'
-          '  ·  ${hinta.hintaSntKwh > _keskihinta ? 'Kallis' : hinta.hintaSntKwh < _keskihinta ? 'Edullinen' : 'Keskihinta'}',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            fontWeight: FontWeight.w600,
-            fontSize: 13,
-          ),
+    final vari = hinta.hintaSntKwh > _keskihinta
+        ? Colors.redAccent
+        : hinta.hintaSntKwh < _keskihinta
+            ? Colors.green
+            : Colors.amber.shade700;
+
+    final paivamaara =
+        '${alku.day.toString().padLeft(2, '0')}.'
+        '${alku.month.toString().padLeft(2, '0')}.'
+        '${alku.year}';
+
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.symmetric(
+        horizontal: 13,
+        vertical: 11,
+      ),
+      decoration: BoxDecoration(
+        color: Colors.blue.withValues(alpha: 0.13),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: Colors.blue,
+          width: 1.5,
         ),
+      ),
+      child: Row(
+        children: [
+          const Icon(
+            Icons.touch_app,
+            color: Colors.blue,
+            size: 23,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  paivamaara,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: Colors.blue,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  '${_muotoileAika(alku)}–'
+                  '${_muotoileAika(loppu)}',
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                _muotoileHinta(hinta.hintaSntKwh),
+                style: TextStyle(
+                  color: vari,
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              Text(
+                hinta.hintaSntKwh > _keskihinta
+                    ? 'Kallis'
+                    : hinta.hintaSntKwh < _keskihinta
+                        ? 'Edullinen'
+                        : 'Keskihinta',
+                style: TextStyle(
+                  color: vari,
+                  fontSize: 11,
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -250,8 +318,6 @@ class _VarttihinnatKorttiState extends State<VarttihinnatKortti> {
     const vasenReuna = 31.0;
 
     final maksimi = _asteikonMaksimi;
-    final keski = _keskihinta;
-
     final tekstiVari = Theme.of(context).colorScheme.onSurface;
     final viivaVari = tekstiVari.withValues(alpha: 0.20);
 
@@ -296,20 +362,31 @@ class _VarttihinnatKorttiState extends State<VarttihinnatKortti> {
                     ),
                   ),
                   Expanded(
-                    child: GestureDetector(
+                    child: Listener(
                       behavior: HitTestBehavior.opaque,
-                      onTapDown: (details) {
+
+                      // Ikkuna avautuu heti, kun sormi koskettaa kaaviota.
+                      onPointerDown: (event) {
                         _valitseVartti(
-                          details.localPosition.dx,
+                          event.localPosition.dx,
                           kaavionLeveys,
                         );
                       },
-                      onHorizontalDragUpdate: (details) {
+
+                      // Hinta vaihtuu jatkuvasti sormen liikkuessa.
+                      onPointerMove: (event) {
+                        if (!_kosketusAktiivinen) return;
+
                         _valitseVartti(
-                          details.localPosition.dx,
+                          event.localPosition.dx,
                           kaavionLeveys,
                         );
                       },
+
+                      // Ikkuna sulkeutuu, kun sormi nostetaan.
+                      onPointerUp: (_) => _lopetaKosketus(),
+                      onPointerCancel: (_) => _lopetaKosketus(),
+
                       child: Column(
                         children: [
                           SizedBox(
@@ -319,7 +396,7 @@ class _VarttihinnatKorttiState extends State<VarttihinnatKortti> {
                               painter: _VarttihintaPainter(
                                 hinnat: hinnat,
                                 maksimi: maksimi,
-                                keski: keski,
+                                keski: _keskihinta,
                                 viivaVari: viivaVari,
                                 valittuIndeksi: _valittuVartti,
                               ),
@@ -513,7 +590,6 @@ class _VarttihintaPainter extends CustomPainter {
       ..color = viivaVari
       ..strokeWidth = 0.8;
 
-    // Hintaviivat 0, 5, 10, 15 jne.
     final askel = maksimi <= 5 ? 1.0 : 5.0;
 
     for (double arvo = 0; arvo <= maksimi; arvo += askel) {
