@@ -1,4 +1,5 @@
 
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -30,6 +31,29 @@ class _VarttihinnatKorttiState extends State<VarttihinnatKortti> {
   int? _valittuVartti;
   bool _kosketusAktiivinen = false;
 
+  Timer? _kellonPaivitys;
+
+  @override
+  void initState() {
+    super.initState();
+
+    // Päivitetään nykyisen vartin korostus automaattisesti.
+    _kellonPaivitys = Timer.periodic(
+      const Duration(seconds: 30),
+      (_) {
+        if (mounted && !_naytaHuominen) {
+          setState(() {});
+        }
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    _kellonPaivitys?.cancel();
+    super.dispose();
+  }
+
   List<PorssisahkoHinta> get _hinnat {
     final paiva = _naytaHuominen
         ? widget.huominen
@@ -41,6 +65,27 @@ class _VarttihinnatKorttiState extends State<VarttihinnatKortti> {
       ..sort((a, b) => a.alkaa.compareTo(b.alkaa));
 
     return tulos;
+  }
+
+  /// Selvittää, mikä vartti on parhaillaan meneillään.
+  int? get _nykyinenVarttiIndeksi {
+    if (_naytaHuominen) return null;
+
+    final hinnat = _hinnat;
+    if (hinnat.isEmpty) return null;
+
+    final nyt = DateTime.now();
+
+    for (int i = 0; i < hinnat.length; i++) {
+      final alku = hinnat[i].alkaa.toLocal();
+      final loppu = hinnat[i].paattyy.toLocal();
+
+      if (!nyt.isBefore(alku) && nyt.isBefore(loppu)) {
+        return i;
+      }
+    }
+
+    return null;
   }
 
   double get _keskihinta {
@@ -364,16 +409,12 @@ class _VarttihinnatKorttiState extends State<VarttihinnatKortti> {
                   Expanded(
                     child: Listener(
                       behavior: HitTestBehavior.opaque,
-
-                      // Ikkuna avautuu heti, kun sormi koskettaa kaaviota.
                       onPointerDown: (event) {
                         _valitseVartti(
                           event.localPosition.dx,
                           kaavionLeveys,
                         );
                       },
-
-                      // Hinta vaihtuu jatkuvasti sormen liikkuessa.
                       onPointerMove: (event) {
                         if (!_kosketusAktiivinen) return;
 
@@ -382,11 +423,8 @@ class _VarttihinnatKorttiState extends State<VarttihinnatKortti> {
                           kaavionLeveys,
                         );
                       },
-
-                      // Ikkuna sulkeutuu, kun sormi nostetaan.
                       onPointerUp: (_) => _lopetaKosketus(),
                       onPointerCancel: (_) => _lopetaKosketus(),
-
                       child: Column(
                         children: [
                           SizedBox(
@@ -399,6 +437,8 @@ class _VarttihinnatKorttiState extends State<VarttihinnatKortti> {
                                 keski: _keskihinta,
                                 viivaVari: viivaVari,
                                 valittuIndeksi: _valittuVartti,
+                                nykyinenIndeksi:
+                                    _nykyinenVarttiIndeksi,
                               ),
                             ),
                           ),
@@ -471,6 +511,7 @@ class _VarttihinnatKorttiState extends State<VarttihinnatKortti> {
         kohta(Colors.green, 'Edullinen'),
         kohta(Colors.amber.shade700, 'Keskihinta'),
         kohta(Colors.redAccent, 'Kallis'),
+        kohta(Colors.deepPurpleAccent, 'Meneillään'),
       ],
     );
   }
@@ -567,6 +608,7 @@ class _VarttihintaPainter extends CustomPainter {
   final double keski;
   final Color viivaVari;
   final int? valittuIndeksi;
+  final int? nykyinenIndeksi;
 
   const _VarttihintaPainter({
     required this.hinnat,
@@ -574,6 +616,7 @@ class _VarttihintaPainter extends CustomPainter {
     required this.keski,
     required this.viivaVari,
     required this.valittuIndeksi,
+    required this.nykyinenIndeksi,
   });
 
   Color _vari(double hinta) {
@@ -617,9 +660,18 @@ class _VarttihintaPainter extends CustomPainter {
       final yla = size.height - palkinKorkeus;
 
       final valittu = valittuIndeksi == i;
+      final meneillaan = nykyinenIndeksi == i;
+
+      // Sormella valittu palkki on sininen.
+      // Muuten nykyinen vartti korostetaan violetilla.
+      final palkinVari = valittu
+          ? Colors.blue
+          : meneillaan
+              ? Colors.deepPurpleAccent
+              : _vari(hinta);
 
       final palkkiMaali = Paint()
-        ..color = valittu ? Colors.blue : _vari(hinta)
+        ..color = palkinVari
         ..style = PaintingStyle.fill;
 
       canvas.drawRRect(
@@ -630,15 +682,15 @@ class _VarttihintaPainter extends CustomPainter {
         palkkiMaali,
       );
 
-      if (valittu) {
-        final valintaMaali = Paint()
-          ..color = Colors.blue
-          ..strokeWidth = 1.5;
+      if (valittu || meneillaan) {
+        final korostusMaali = Paint()
+          ..color = palkinVari
+          ..strokeWidth = meneillaan ? 2.0 : 1.5;
 
         canvas.drawLine(
           Offset((vasen + oikea) / 2, 0),
           Offset((vasen + oikea) / 2, size.height),
-          valintaMaali,
+          korostusMaali,
         );
       }
     }
@@ -672,6 +724,7 @@ class _VarttihintaPainter extends CustomPainter {
         oldDelegate.maksimi != maksimi ||
         oldDelegate.keski != keski ||
         oldDelegate.viivaVari != viivaVari ||
-        oldDelegate.valittuIndeksi != valittuIndeksi;
+        oldDelegate.valittuIndeksi != valittuIndeksi ||
+        oldDelegate.nykyinenIndeksi != nykyinenIndeksi;
   }
 }
