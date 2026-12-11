@@ -12,6 +12,7 @@ import '../services/hintahalytys_palvelu.dart';
 import '../widgets/laite_muokkaus_dialogi.dart';
 import '../widgets/tulos_kortti.dart';
 import '../widgets/24h_hintakalenteri.dart';
+import '../widgets/varttihinnat_kortti.dart';
 import '../widgets/laitevalitsin.dart';
 import '../widgets/laite_lista.dart';
 import '../widgets/laskurin_saatimet.dart';
@@ -44,6 +45,10 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
   late final Future<void> _hintahalytysAlustus;
 
   List<PorssisahkoHinta> _seuraavan24hHinnat = [];
+
+  PorssisahkoPaiva? _tamanPaivanHintadata;
+  PorssisahkoPaiva? _huomisenHintadata;
+
   bool _ladataanPorssihintoja = false;
   String? _porssihintaVirhe;
 
@@ -175,10 +180,22 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
         ohitaValimuisti: ohitaValimuisti,
       );
 
+      final tamanPaivanData =
+          await _porssiPalvelu.haeTamanPaivanHinnat(
+        ohitaValimuisti: ohitaValimuisti,
+      );
+
+      final huomisenData =
+          await _porssiPalvelu.haeHuomisenHinnat(
+        ohitaValimuisti: ohitaValimuisti,
+      );
+
       if (!mounted) return;
 
       setState(() {
         _seuraavan24hHinnat = hinnat;
+        _tamanPaivanHintadata = tamanPaivanData;
+        _huomisenHintadata = huomisenData;
         _ladataanPorssihintoja = false;
 
         if (hinnat.isEmpty) {
@@ -670,6 +687,17 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
               ),
               tehoW: _tehoW,
               tunnit: _tunnitPaivassa,
+            ),
+
+            const SizedBox(height: 16),
+
+            VarttihinnatKortti(
+              tanaan: _tamanPaivanHintadata,
+              huominen: _huomisenHintadata,
+              ladataan: _ladataanPorssihintoja,
+              onPaivita: () => _haeSeuraavan24hHinnat(
+                ohitaValimuisti: true,
+              ),
             ),
 
             const SizedBox(height: 16),
