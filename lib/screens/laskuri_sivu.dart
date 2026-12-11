@@ -11,7 +11,6 @@ import '../services/laskenta_palvelu.dart';
 import '../services/hintahalytys_palvelu.dart';
 import '../widgets/laite_muokkaus_dialogi.dart';
 import '../widgets/tulos_kortti.dart';
-import '../widgets/24h_hintakalenteri.dart';
 import '../widgets/varttihinnat_kortti.dart';
 import '../widgets/laitevalitsin.dart';
 import '../widgets/laite_lista.dart';
@@ -36,14 +35,18 @@ class LaskuriSivu extends StatefulWidget {
 
 class _LaskuriSivuState extends State<LaskuriSivu> {
   final LaiteVarasto _varasto = LaiteVarasto();
+
   final PorssisahkoPalvelu _porssiPalvelu =
       PorssisahkoPalvelu();
+
   final HintahalytysPalvelu _hintahalytysPalvelu =
       HintahalytysPalvelu();
 
   late final HinnanPaivitysPalvelu _hinnanPaivitysPalvelu;
   late final Future<void> _hintahalytysAlustus;
 
+  // Tätä listaa käytetään edelleen hintahälytysten tarkistamiseen.
+  // Vanhaa 24 tunnin kaaviota ei enää näytetä.
   List<PorssisahkoHinta> _seuraavan24hHinnat = [];
 
   PorssisahkoPaiva? _tamanPaivanHintadata;
@@ -200,7 +203,7 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
 
         if (hinnat.isEmpty) {
           _porssihintaVirhe =
-              'Seuraavan 24 tunnin hintatietoja ei ole saatavilla.';
+              'Hintatietoja ei ole tällä hetkellä saatavilla.';
         } else {
           _porssihintaVirhe = null;
         }
@@ -678,19 +681,7 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Hintakalenteri24h(
-              hinnat: _seuraavan24hHinnat,
-              ladataan: _ladataanPorssihintoja,
-              onPaivita: () =>
-                  _haeSeuraavan24hHinnat(
-                ohitaValimuisti: true,
-              ),
-              tehoW: _tehoW,
-              tunnit: _tunnitPaivassa,
-            ),
-
-            const SizedBox(height: 16),
-
+            // Uusi varttihintakaavio korvaa vanhan 24 tunnin kaavion.
             VarttihinnatKortti(
               tanaan: _tamanPaivanHintadata,
               huominen: _huomisenHintadata,
