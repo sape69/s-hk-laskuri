@@ -151,6 +151,37 @@ class PorssisahkoPalvelu {
     return paiva;
   }
 
+  /// Hakee eilisen hinnat päivämäärän perusteella.
+  Future<PorssisahkoPaiva> haeEilisenHinnat({
+    bool ohitaValimuisti = false,
+  }) async {
+    final nyt = DateTime.now();
+
+    final eilen = DateTime(
+      nyt.year,
+      nyt.month,
+      nyt.day - 1,
+    );
+
+    final paivamaara =
+        '${eilen.year}-'
+        '${eilen.month.toString().padLeft(2, '0')}-'
+        '${eilen.day.toString().padLeft(2, '0')}';
+
+    final paiva = await _haePaivanHinnat(
+      '$paivamaara.json',
+      ohitaValimuisti: ohitaValimuisti,
+    );
+
+    if (paiva == null) {
+      throw const PorssisahkoVirhe(
+        'Eilisen hintoja ei ole saatavilla.',
+      );
+    }
+
+    return paiva;
+  }
+
   /// Hakee huomisen hinnat.
   ///
   /// Palauttaa null, jos huomisen hintoja ei ole vielä julkaistu.
