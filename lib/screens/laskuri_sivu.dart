@@ -37,6 +37,7 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
   // Tätä listaa käytetään edelleen hintahälytysten tarkistamiseen.
   List<PorssisahkoHinta> _seuraavan24hHinnat = [];
 
+  PorssisahkoPaiva? _eilisenHintadata;
   PorssisahkoPaiva? _tamanPaivanHintadata;
   PorssisahkoPaiva? _huomisenHintadata;
 
@@ -142,16 +143,32 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
     });
 
     try {
+      // Seuraavan 24 tunnin hinnat hintahälytyksiä varten.
       final hinnat =
           await _porssiPalvelu.haeSeuraavan24hHinnat(
         ohitaValimuisti: ohitaValimuisti,
       );
 
+      // Eilisen tietoja haetaan erikseen.
+      // Jos niitä ei ole saatavilla, muu hintojen lataus jatkuu normaalisti.
+      PorssisahkoPaiva? eilisenData;
+
+      try {
+        eilisenData = await _porssiPalvelu.haeEilisenHinnat(
+          ohitaValimuisti: ohitaValimuisti,
+        );
+      } catch (e) {
+        debugPrint('Eilisen hintojen haku epäonnistui: $e');
+        eilisenData = null;
+      }
+
+      // Tämän päivän hinnat.
       final tamanPaivanData =
           await _porssiPalvelu.haeTamanPaivanHinnat(
         ohitaValimuisti: ohitaValimuisti,
       );
 
+      // Huomisen hinnat, jos ne on jo julkaistu.
       final huomisenData =
           await _porssiPalvelu.haeHuomisenHinnat(
         ohitaValimuisti: ohitaValimuisti,
@@ -161,6 +178,7 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
 
       setState(() {
         _seuraavan24hHinnat = hinnat;
+        _eilisenHintadata = eilisenData;
         _tamanPaivanHintadata = tamanPaivanData;
         _huomisenHintadata = huomisenData;
         _ladataanPorssihintoja = false;
@@ -328,6 +346,7 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             VarttihinnatKortti(
+              eilen: _eilisenHintadata,
               tanaan: _tamanPaivanHintadata,
               huominen: _huomisenHintadata,
               ladataan: _ladataanPorssihintoja,
