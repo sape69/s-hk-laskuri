@@ -1,11 +1,15 @@
+
 import 'package:flutter/material.dart';
 
 import '../models/tallennettu_laite.dart';
 import '../services/laskenta_palvelu.dart';
+import '../services/laite_varasto.dart';
 import '../widgets/laskurin_saatimet.dart';
 import '../widgets/tulos_kortti.dart';
+import '../widgets/laite_lista.dart';
+import '../widgets/laite_muokkaus_dialogi.dart';
 
-/// Erillinen sähkönkulutuksen ja kustannusten laskurisivu.
+/// Yhdistetty sähkönkulutuslaskuri ja omien laitteiden hallinta.
 class SahkonkulutusSivu extends StatefulWidget {
   const SahkonkulutusSivu({super.key});
 
@@ -15,16 +19,24 @@ class SahkonkulutusSivu extends StatefulWidget {
 }
 
 class _SahkonkulutusSivuState extends State<SahkonkulutusSivu> {
+  final LaiteVarasto _varasto = LaiteVarasto();
+
   late final TextEditingController _tehoController;
   late final TextEditingController _hintaController;
 
-  String _valittuLaite = 'Oma laite';
+  List<TallennettuLaite> _laitteet = [];
+  String? _valittuLaiteId;
+
+  String _valittuLaite = 'Oma laskelma';
 
   double _tehoW = 6000;
   double _tunnitPaivassa = 1.5;
   double _hintaSntPerKwh = 12.0;
 
   Aikavali _aikavali = Aikavali.kuukausi;
+
+  bool _ladataan = true;
+  bool _tallennetaan = false;
 
   @override
   void initState() {
@@ -37,6 +49,8 @@ class _SahkonkulutusSivuState extends State<SahkonkulutusSivu> {
     _hintaController = TextEditingController(
       text: _hintaSntPerKwh.toStringAsFixed(2),
     );
+
+    _lataaLaitteet();
   }
 
   @override
@@ -44,6 +58,55 @@ class _SahkonkulutusSivuState extends State<SahkonkulutusSivu> {
     _tehoController.dispose();
     _hintaController.dispose();
     super.dispose();
+  }
+
+  Future<void> _lataaLaitteet() async {
+    try {
+      final laitteet = await _varasto.lataaLaitteet();
+
+      if (!mounted) return;
+
+      setState(() {
+        _laitteet = laitteet;
+        _ladataan = false;
+      });
+    } catch (e) {
+      debugPrint('Laitteiden lataaminen epäonnistui: $e');
+
+      if (!mounted) return;
+
+      setState(() {
+        _ladataan = false;
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Laitteiden lataaminen epäonnistui.'),
+        ),
+      );
+    }
+  }
+
+  Future<void> _tallennaLaitteet() async {
+    if (_tallennetaan) return;
+
+    _tallennetaan = true;
+
+    try {
+      await _varasto.tallennaLaitteet(_laitteet);
+    } catch (e) {
+      debugPrint('Laitteiden tallentaminen epäonnistui: $e');
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Laitteiden tallentaminen epäonnistui.'),
+        ),
+      );
+    } finally {
+      _tallennetaan = false;
+    }
   }
 
   int get _kerroin {
@@ -83,9 +146,24 @@ class _SahkonkulutusSivuState extends State<SahkonkulutusSivu> {
     );
   }
 
+  double get _yhteisKulutus {
+    return _laitteet.fold<double>(
+      0,
+      (summa, laite) => summa + laite.kulutusKwh(_kerroin),
+    );
+  }
+
+  double get _yhteisKustannus {
+    return _laitteet.fold<double>(
+      0,
+      (summa, laite) => summa + laite.kustannusEuroa(_kerroin),
+    );
+  }
+
   double? _parseNumero(String syote) {
-    final siisti = syote.replaceAll(',', '.').trim();
-    return double.tryParse(siisti);
+    return double.tryParse(
+      syote.replaceAll(',', '.').trim(),
+    );
   }
 
   void _synkronoiTehoKentta(double arvo) {
@@ -114,12 +192,33 @@ class _SahkonkulutusSivuState extends State<SahkonkulutusSivu> {
     }
   }
 
+  void _valitseLaite(TallennettuLaite laite) {
+    setState(() {
+      _valittuLaiteId = laite.id;
+      _valittuLaite = laite.nimi;
+      _tehoW = laite.tehoW;
+      _tunnitPaivassa = laite.tunnitPaivassa;
+      _hintaSntPerKwh = laite.hintaSntPerKwh;
+    });
+
+    _synkronoiTehoKentta(_tehoW);
+    _synkronoiHintaKentta(_hintaSntPerKwh);
+  }
+
+  void _valitseOmaLaskelma() {
+    setState(() {
+      _valittuLaiteId = null;
+      _valittuLaite = 'Oma laskelma';
+    });
+  }
+
   void _asetaTeho(double arvo) {
     final rajattu = arvo.clamp(5.0, 50000.0);
 
     setState(() {
       _tehoW = rajattu;
-      _valittuLaite = 'Oma laite';
+      _valittuLaiteId = null;
+      _valittuLaite = 'Oma laskelma';
     });
 
     _synkronoiTehoKentta(rajattu);
@@ -133,7 +232,8 @@ class _SahkonkulutusSivuState extends State<SahkonkulutusSivu> {
 
     setState(() {
       _tehoW = rajattu;
-      _valittuLaite = 'Oma laite';
+      _valittuLaiteId = null;
+      _valittuLaite = 'Oma laskelma';
     });
   }
 
@@ -156,6 +256,177 @@ class _SahkonkulutusSivuState extends State<SahkonkulutusSivu> {
     });
   }
 
+  Future<void> _lisaaLaite() async {
+    final uusiLaite = await naytaUusiLaiteDialogi(
+      context,
+      oletusHinta: _hintaSntPerKwh,
+    );
+
+    if (uusiLaite == null || !mounted) return;
+
+    setState(() {
+      _laitteet.add(uusiLaite);
+    });
+
+    await _tallennaLaitteet();
+
+    if (!mounted) return;
+
+    _valitseLaite(uusiLaite);
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('${uusiLaite.nimi} lisätty laitelistaan.'),
+      ),
+    );
+  }
+
+  Future<void> _muokkaaLaite(TallennettuLaite laite) async {
+    final paivitetty = await naytaMuokkaaLaiteDialogi(
+      context,
+      laite: laite,
+    );
+
+    if (paivitetty == null || !mounted) return;
+
+    setState(() {
+      final indeksi = _laitteet.indexWhere(
+        (item) => item.id == laite.id,
+      );
+
+      if (indeksi != -1) {
+        _laitteet[indeksi] = paivitetty;
+      }
+
+      if (_valittuLaiteId == laite.id) {
+        _valittuLaite = paivitetty.nimi;
+        _tehoW = paivitetty.tehoW;
+        _tunnitPaivassa = paivitetty.tunnitPaivassa;
+        _hintaSntPerKwh = paivitetty.hintaSntPerKwh;
+      }
+    });
+
+    if (_valittuLaiteId == laite.id) {
+      _synkronoiTehoKentta(_tehoW);
+      _synkronoiHintaKentta(_hintaSntPerKwh);
+    }
+
+    await _tallennaLaitteet();
+  }
+
+  Future<void> _poistaLaite(String id) async {
+    final laite = _laitteet.firstWhere(
+      (item) => item.id == id,
+    );
+
+    final vahvistettu = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('Poista laite'),
+          content: Text(
+            'Haluatko varmasti poistaa laitteen ${laite.nimi}?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('Peruuta'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text('Poista'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (vahvistettu != true || !mounted) return;
+
+    setState(() {
+      _laitteet.removeWhere((item) => item.id == id);
+
+      if (_valittuLaiteId == id) {
+        _valittuLaiteId = null;
+        _valittuLaite = 'Oma laskelma';
+      }
+    });
+
+    await _tallennaLaitteet();
+  }
+
+  Future<void> _tyhjennaLista() async {
+    if (_laitteet.isEmpty) return;
+
+    final vahvistettu = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('Tyhjennä laitelista'),
+          content: Text(
+            'Poistetaanko kaikki ${_laitteet.length} tallennettua laitetta?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('Peruuta'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text('Tyhjennä'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (vahvistettu != true || !mounted) return;
+
+    setState(() {
+      _laitteet.clear();
+      _valittuLaiteId = null;
+      _valittuLaite = 'Oma laskelma';
+    });
+
+    await _tallennaLaitteet();
+  }
+
+  Future<void> _palautaOletukset() async {
+    final vahvistettu = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('Palauta oletuslaitteet'),
+          content: const Text(
+            'Korvataanko nykyinen laitelista sovelluksen oletuslaitteilla?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('Peruuta'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text('Palauta'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (vahvistettu != true || !mounted) return;
+
+    setState(() {
+      _laitteet = List<TallennettuLaite>.from(
+        LaiteVarasto.oletusLaitteet,
+      );
+      _valittuLaiteId = null;
+      _valittuLaite = 'Oma laskelma';
+    });
+
+    await _tallennaLaitteet();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -163,18 +434,41 @@ class _SahkonkulutusSivuState extends State<SahkonkulutusSivu> {
         title: const Text('Sähkönkulutus ja laskuri'),
         centerTitle: true,
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          _esittely(context),
-          const SizedBox(height: 16),
-          _laskurinAsetukset(context),
-          const SizedBox(height: 16),
-          _tulos(context),
-          const SizedBox(height: 16),
-          _lisatieto(context),
-        ],
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _ladataan ? null : _lisaaLaite,
+        icon: const Icon(Icons.add),
+        label: const Text('Lisää laite'),
       ),
+      body: _ladataan
+          ? const Center(
+              child: CircularProgressIndicator(),
+            )
+          : ListView(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
+              children: [
+                _esittely(context),
+                const SizedBox(height: 16),
+                _laitteenValinta(context),
+                const SizedBox(height: 16),
+                _laskurinAsetukset(context),
+                const SizedBox(height: 16),
+                _tulos(context),
+                const SizedBox(height: 16),
+                _laitteidenYhteenveto(context),
+                const SizedBox(height: 12),
+                LaiteLista(
+                  laitteet: _laitteet,
+                  ladataan: false,
+                  kerroin: _kerroin,
+                  onTyhjenna: _tyhjennaLista,
+                  onPalautaOletukset: _palautaOletukset,
+                  onMuokkaa: _muokkaaLaite,
+                  onPoista: _poistaLaite,
+                ),
+                const SizedBox(height: 16),
+                _lisatieto(context),
+              ],
+            ),
     );
   }
 
@@ -206,9 +500,73 @@ class _SahkonkulutusSivuState extends State<SahkonkulutusSivu> {
             ),
             const SizedBox(height: 10),
             const Text(
-              'Syötä sähkölaitteen teho, käyttöaika ja sähkön '
-              'hinta. Laskuri näyttää laitteen kulutuksen '
-              'ja kustannukset valitulla aikavälillä.',
+              'Lisää kotisi sähkölaitteet, valitse laskettava laite '
+              'ja seuraa kulutusta sekä kustannuksia päivä-, kuukausi- '
+              'tai vuositasolla.',
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _laitteenValinta(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              'VALITSE LASKETTAVA LAITE',
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                letterSpacing: 0.4,
+              ),
+            ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              initialValue: _valittuLaiteId,
+              isExpanded: true,
+              decoration: const InputDecoration(
+                border: OutlineInputBorder(),
+                prefixIcon: Icon(Icons.electrical_services),
+                labelText: 'Oma laite',
+              ),
+              hint: const Text('Valitse tallennettu laite'),
+              items: [
+                const DropdownMenuItem<String>(
+                  value: null,
+                  child: Text('Oma laskelma'),
+                ),
+                ..._laitteet.map(
+                  (laite) => DropdownMenuItem<String>(
+                    value: laite.id,
+                    child: Text(
+                      '${laite.nimi} (${laite.tehoW.toStringAsFixed(0)} W)',
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ),
+              ],
+              onChanged: (id) {
+                if (id == null) {
+                  _valitseOmaLaskelma();
+                  return;
+                }
+
+                final laite = _laitteet.firstWhere(
+                  (item) => item.id == id,
+                );
+
+                _valitseLaite(laite);
+              },
+            ),
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              onPressed: _lisaaLaite,
+              icon: const Icon(Icons.add),
+              label: const Text('Lisää uusi oma laite'),
             ),
           ],
         ),
@@ -266,7 +624,7 @@ class _SahkonkulutusSivuState extends State<SahkonkulutusSivu> {
         const Padding(
           padding: EdgeInsets.only(bottom: 10),
           child: Text(
-            'LASKENNAN TULOS',
+            'YKSITTÄISEN LAITTEEN LASKELMA',
             style: TextStyle(
               fontWeight: FontWeight.bold,
               letterSpacing: 0.5,
@@ -281,11 +639,95 @@ class _SahkonkulutusSivuState extends State<SahkonkulutusSivu> {
           hintaSntPerKwh: _hintaSntPerKwh,
           nykyinenKulutusKwh: _kulutusKwh,
           nykyinenKustannusEuroa: _kustannusEuroa,
-          laitteidenMaara: 0,
-          yhteisKulutusKwh: 0,
-          yhteisKustannusEuroa: 0,
+          laitteidenMaara: _laitteet.length,
+          yhteisKulutusKwh: _yhteisKulutus,
+          yhteisKustannusEuroa: _yhteisKustannus,
         ),
       ],
+    );
+  }
+
+  Widget _laitteidenYhteenveto(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'KAIKKIEN LAITTEIDEN YHTEISKULUTUS',
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                letterSpacing: 0.4,
+              ),
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Expanded(
+                  child: _tilasto(
+                    context,
+                    'Laitteita',
+                    '${_laitteet.length} kpl',
+                    Icons.devices,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _tilasto(
+                    context,
+                    'Kulutus',
+                    '${_yhteisKulutus.toStringAsFixed(2)} kWh',
+                    Icons.bolt,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            _tilasto(
+              context,
+              'Kustannukset ($_aikavaliTeksti)',
+              '${_yhteisKustannus.toStringAsFixed(2)} €',
+              Icons.euro,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _tilasto(
+    BuildContext context,
+    String otsikko,
+    String arvo,
+    IconData kuvake,
+  ) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Theme.of(context)
+            .colorScheme
+            .surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(kuvake, size: 21),
+          const SizedBox(height: 8),
+          Text(
+            otsikko,
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          const SizedBox(height: 4),
+          Text(
+            arvo,
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -300,11 +742,10 @@ class _SahkonkulutusSivuState extends State<SahkonkulutusSivu> {
             const SizedBox(width: 10),
             Expanded(
               child: Text(
-                'Laskelma perustuu laitteen ilmoitettuun tehoon, '
-                'päivittäiseen käyttöaikaan ja asettamaasi '
-                'sähkön hintaan. Todellinen kulutus vaihtelee '
-                'laitteen mallin ja käyttötavan mukaan. '
-                'Pörssisähkön hinta voi muuttua päivän aikana.',
+                'Laskelmat perustuvat laitteiden ilmoitettuun tehoon, '
+                'päivittäiseen käyttöaikaan ja tallennettuun sähkön '
+                'hintaan. Todellinen kulutus vaihtelee laitteen '
+                'mallin ja käyttötavan mukaan.',
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ),
