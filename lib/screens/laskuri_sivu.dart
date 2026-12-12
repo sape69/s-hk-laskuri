@@ -14,7 +14,6 @@ import 'porssisahko_sivu.dart';
 import 'sahkonkulutus_sivu.dart';
 import 'saasto_laskuri_sivu.dart';
 import 'hintahalytykset_sivu.dart';
-import 'omat_laitteet_sivu.dart';
 import 'sopimusvertailu_sivu.dart';
 import 'asetukset_sivu.dart';
 
@@ -35,7 +34,6 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
   late final HinnanPaivitysPalvelu _hinnanPaivitysPalvelu;
   late final Future<void> _hintahalytysAlustus;
 
-  // Tätä listaa käytetään edelleen hintahälytysten tarkistamiseen.
   List<PorssisahkoHinta> _seuraavan24hHinnat = [];
 
   PorssisahkoPaiva? _eilisenHintadata;
@@ -144,14 +142,11 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
     });
 
     try {
-      // Seuraavan 24 tunnin hinnat hintahälytyksiä varten.
       final hinnat =
           await _porssiPalvelu.haeSeuraavan24hHinnat(
         ohitaValimuisti: ohitaValimuisti,
       );
 
-      // Eilisen tietoja haetaan erikseen.
-      // Jos niitä ei ole saatavilla, muu hintojen lataus jatkuu normaalisti.
       PorssisahkoPaiva? eilisenData;
 
       try {
@@ -163,13 +158,11 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
         eilisenData = null;
       }
 
-      // Tämän päivän hinnat.
       final tamanPaivanData =
           await _porssiPalvelu.haeTamanPaivanHinnat(
         ohitaValimuisti: ohitaValimuisti,
       );
 
-      // Huomisen hinnat, jos ne on jo julkaistu.
       final huomisenData =
           await _porssiPalvelu.haeHuomisenHinnat(
         ohitaValimuisti: ohitaValimuisti,
@@ -295,10 +288,6 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
         sivu = const HintahalytyksetSivu();
         break;
 
-      case SovelluksenValikkoKohde.omatLaitteet:
-        sivu = const OmatLaitteetSivu();
-        break;
-
       case SovelluksenValikkoKohde.sopimusvertailu:
         sivu = const SopimusvertailuSivu();
         break;
@@ -349,9 +338,7 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
             NykyinenSahkonhintaKortti(
               paiva: _tamanPaivanHintadata,
             ),
-
             const SizedBox(height: 12),
-
             VarttihinnatKortti(
               eilen: _eilisenHintadata,
               tanaan: _tamanPaivanHintadata,
@@ -361,16 +348,12 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
                 ohitaValimuisti: true,
               ),
             ),
-
             const SizedBox(height: 16),
-
             HintahalytysKortti(
               asetukset: _hintahalytysAsetukset,
               onMuuta: _paivitaHintahalytysAsetukset,
             ),
-
             const SizedBox(height: 8),
-
             if (_porssihintaVirhe != null &&
                 _seuraavan24hHinnat.isEmpty)
               Padding(
@@ -384,7 +367,6 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
                   ),
                 ),
               ),
-
             Center(
               child: TextButton.icon(
                 onPressed: _avaaHintalahde,
