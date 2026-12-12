@@ -7,7 +7,6 @@ import 'package:flutter/material.dart';
 import '../services/hintahalytys_palvelu.dart';
 import '../services/porssisahko_palvelu.dart';
 
-/// Koko vuorokauden varttihinnat 15 minuutin jaksoissa.
 class VarttihinnatKortti extends StatefulWidget {
   final PorssisahkoPaiva? eilen;
   final PorssisahkoPaiva? tanaan;
@@ -30,9 +29,7 @@ class VarttihinnatKortti extends StatefulWidget {
 }
 
 class _VarttihinnatKorttiState extends State<VarttihinnatKortti> {
-  // 0 = eilen, 1 = tänään, 2 = huomenna.
   int _valittuPaiva = 1;
-
   int? _valittuVartti;
   bool _kosketusAktiivinen = false;
 
@@ -50,7 +47,6 @@ class _VarttihinnatKorttiState extends State<VarttihinnatKortti> {
 
     _lataaHintahalytysAsetukset();
 
-    // Päivitetään nykyisen vartin korostus ja hälytysrajat.
     _kellonPaivitys = Timer.periodic(
       const Duration(seconds: 15),
       (_) {
@@ -118,8 +114,6 @@ class _VarttihinnatKorttiState extends State<VarttihinnatKortti> {
     return tulos;
   }
 
-  /// Selvittää, mikä vartti on parhaillaan meneillään.
-  /// Korostus näkyy vain tämän päivän kaaviossa.
   int? get _nykyinenVarttiIndeksi {
     if (_valittuPaiva != 1) return null;
 
@@ -169,7 +163,6 @@ class _VarttihinnatKorttiState extends State<VarttihinnatKortti> {
         .reduce(math.max);
   }
 
-  /// Sama väriluokitus kuin hintahälytyksen asetuksissa.
   Color _hinnanVari(double hinta) {
     if (hinta < _hintahalytysAsetukset.alleRaja) {
       return Colors.green;
@@ -244,7 +237,6 @@ class _VarttihinnatKorttiState extends State<VarttihinnatKortti> {
     });
   }
 
-  /// Valitsee sen vartin, jonka kohdalla sormi on.
   void _valitseVartti(double paikallinenX, double leveys) {
     final hinnat = _hinnat;
 
@@ -265,7 +257,6 @@ class _VarttihinnatKorttiState extends State<VarttihinnatKortti> {
     });
   }
 
-  /// Sulkee hintatietoikkunan, kun sormi nostetaan.
   void _lopetaKosketus() {
     if (!_kosketusAktiivinen && _valittuVartti == null) {
       return;
@@ -339,7 +330,6 @@ class _VarttihinnatKorttiState extends State<VarttihinnatKortti> {
     );
   }
 
-  /// Sormella valitun vartin avautuva hintatietoikkuna.
   Widget _rakennaValittuHintatieto() {
     final hinnat = _hinnat;
     final indeksi = _valittuVartti;
@@ -725,7 +715,6 @@ class _VarttihinnatKorttiState extends State<VarttihinnatKortti> {
   }
 }
 
-/// Piirtää kaikki päivän 15 minuutin hintapalkit samaan kaavioon.
 class _VarttihintaPainter extends CustomPainter {
   final List<PorssisahkoHinta> hinnat;
   final double maksimi;
@@ -791,9 +780,6 @@ class _VarttihintaPainter extends CustomPainter {
       final valittu = valittuIndeksi == i;
       final meneillaan = nykyinenIndeksi == i;
 
-      // Sormella valittu palkki on sininen.
-      // Muuten nykyinen vartti korostetaan violetilla.
-      // Muut palkit käyttävät hintahälytyksen rajoja.
       final palkinVari = valittu
           ? Colors.blue
           : meneillaan
@@ -812,10 +798,13 @@ class _VarttihintaPainter extends CustomPainter {
         palkkiMaali,
       );
 
-      if (valittu || meneillaan) {
+      // Sormella valitun palkin pystyviiva säilyy.
+      // Meneillään oleva vartti korostetaan vain normaalikokoisella
+      // violetilla hintapalkilla ilman koko kaavion korkuista viivaa.
+      if (valittu) {
         final korostusMaali = Paint()
-          ..color = palkinVari
-          ..strokeWidth = meneillaan ? 2.0 : 1.5;
+          ..color = Colors.blue
+          ..strokeWidth = 1.5;
 
         canvas.drawLine(
           Offset((vasen + oikea) / 2, 0),
@@ -825,7 +814,6 @@ class _VarttihintaPainter extends CustomPainter {
       }
     }
 
-    // Päivän keskihinnan katkoviiva.
     final keskiY = size.height -
         (keski / maksimi * size.height).clamp(0.0, size.height);
 
