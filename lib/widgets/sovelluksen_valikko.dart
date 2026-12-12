@@ -31,7 +31,6 @@ class SovelluksenValikko extends StatelessWidget {
         child: Column(
           children: [
             _ylatunniste(context),
-
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.symmetric(vertical: 8),
@@ -42,55 +41,39 @@ class SovelluksenValikko extends StatelessWidget {
                     otsikko: 'Etusivu',
                     kuvake: Icons.home_outlined,
                   ),
-
                   const Divider(indent: 16, endIndent: 16),
-
                   _valikkokohta(
                     context,
                     kohde: SovelluksenValikkoKohde.porssisahko,
                     otsikko: 'Pörssisähkön hinnat',
                     kuvake: Icons.show_chart,
                   ),
-
                   _valikkokohta(
                     context,
                     kohde: SovelluksenValikkoKohde.sahkolaskuri,
                     otsikko: 'Sähkönkulutus ja laskuri',
                     kuvake: Icons.calculate_outlined,
                   ),
-
                   _valikkokohta(
                     context,
                     kohde: SovelluksenValikkoKohde.saastolaskuri,
                     otsikko: 'Säästölaskuri',
                     kuvake: Icons.savings_outlined,
                   ),
-
                   _valikkokohta(
                     context,
                     kohde: SovelluksenValikkoKohde.hintahalytykset,
                     otsikko: 'Hintahälytykset',
                     kuvake: Icons.notifications_active_outlined,
                   ),
-
-                  _valikkokohta(
-                    context,
-                    kohde: SovelluksenValikkoKohde.omatLaitteet,
-                    otsikko: 'Omat sähkölaitteet',
-                    kuvake: Icons.electrical_services_outlined,
-                  ),
-
                   const Divider(indent: 16, endIndent: 16),
-
                   _valikkokohta(
                     context,
                     kohde: SovelluksenValikkoKohde.sopimusvertailu,
                     otsikko: 'Pörssisähkö vs. kiinteä',
                     kuvake: Icons.compare_arrows,
                   ),
-
                   const Divider(indent: 16, endIndent: 16),
-
                   _valikkokohta(
                     context,
                     kohde: SovelluksenValikkoKohde.asetukset,
@@ -100,13 +83,14 @@ class SovelluksenValikko extends StatelessWidget {
                 ],
               ),
             ),
-
             Padding(
               padding: const EdgeInsets.all(16),
               child: Text(
                 'Sähkölaskuri',
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      color: Theme.of(context)
+                          .colorScheme
+                          .onSurfaceVariant,
                     ),
               ),
             ),
