@@ -95,9 +95,9 @@ class LaskurinSaatimet extends StatelessWidget {
         ),
         Slider(
           min: 5,
-          max: 8000,
-          divisions: 1599,
-          value: tehoW.clamp(5, 8000),
+          max: 50000,
+          divisions: 999,
+          value: tehoW.clamp(5.0, 50000.0).toDouble(),
           onChanged: onTehoAsetettu,
         ),
         Text(
@@ -107,7 +107,7 @@ class LaskurinSaatimet extends StatelessWidget {
           min: 0.1,
           max: 24.0,
           divisions: 239,
-          value: tunnitPaivassa.clamp(0.1, 24.0),
+          value: tunnitPaivassa.clamp(0.1, 24.0).toDouble(),
           onChanged: onKayttoaikaChanged,
         ),
         Text(
@@ -152,9 +152,9 @@ class LaskurinSaatimet extends StatelessWidget {
         ),
         Slider(
           min: 0.0,
-          max: 50.0,
-          divisions: 500,
-          value: hintaSntPerKwh.clamp(0.0, 50.0),
+          max: 200.0,
+          divisions: 400,
+          value: hintaSntPerKwh.clamp(0.0, 200.0).toDouble(),
           onChanged: onHintaAsetettu,
         ),
       ],
