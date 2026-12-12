@@ -6,6 +6,7 @@ import '../services/porssisahko_palvelu.dart';
 import '../services/hinnan_paivitys_palvelu.dart';
 import '../services/hintahalytys_palvelu.dart';
 import '../widgets/varttihinnat_kortti.dart';
+import '../widgets/nykyinen_sahkonhinta_kortti.dart';
 import '../widgets/hintahalytys_kortti.dart';
 import '../widgets/sovelluksen_valikko.dart';
 
@@ -345,6 +346,12 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            NykyinenSahkonhintaKortti(
+              paiva: _tamanPaivanHintadata,
+            ),
+
+            const SizedBox(height: 12),
+
             VarttihinnatKortti(
               eilen: _eilisenHintadata,
               tanaan: _tamanPaivanHintadata,
