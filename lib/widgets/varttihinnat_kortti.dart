@@ -4,6 +4,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../services/hintahalytys_palvelu.dart';
 import '../services/porssisahko_palvelu.dart';
 
 /// Koko vuorokauden varttihinnat 15 minuutin jaksoissa.
@@ -37,19 +38,56 @@ class _VarttihinnatKorttiState extends State<VarttihinnatKortti> {
 
   Timer? _kellonPaivitys;
 
+  final HintahalytysPalvelu _hintahalytysPalvelu =
+      HintahalytysPalvelu();
+
+  HintahalytysAsetukset _hintahalytysAsetukset =
+      const HintahalytysAsetukset();
+
   @override
   void initState() {
     super.initState();
 
-    // Päivitetään nykyisen vartin korostus automaattisesti.
+    _lataaHintahalytysAsetukset();
+
+    // Päivitetään nykyisen vartin korostus ja hälytysrajat.
     _kellonPaivitys = Timer.periodic(
-      const Duration(seconds: 30),
+      const Duration(seconds: 15),
       (_) {
-        if (mounted && _valittuPaiva == 1) {
+        if (!mounted) return;
+
+        _lataaHintahalytysAsetukset();
+
+        if (_valittuPaiva == 1) {
           setState(() {});
         }
       },
     );
+  }
+
+  Future<void> _lataaHintahalytysAsetukset() async {
+    try {
+      final asetukset =
+          await _hintahalytysPalvelu.haeAsetukset();
+
+      if (!mounted) return;
+
+      final muuttunut =
+          asetukset.alleRaja != _hintahalytysAsetukset.alleRaja ||
+          asetukset.yliRaja != _hintahalytysAsetukset.yliRaja ||
+          asetukset.alleKaytossa !=
+              _hintahalytysAsetukset.alleKaytossa ||
+          asetukset.yliKaytossa !=
+              _hintahalytysAsetukset.yliKaytossa;
+
+      if (muuttunut) {
+        setState(() {
+          _hintahalytysAsetukset = asetukset;
+        });
+      }
+    } catch (e) {
+      debugPrint('Hintahälytysrajojen lataaminen epäonnistui: $e');
+    }
   }
 
   @override
@@ -129,6 +167,31 @@ class _VarttihinnatKorttiState extends State<VarttihinnatKortti> {
     return hinnat
         .map((hinta) => hinta.hintaSntKwh)
         .reduce(math.max);
+  }
+
+  /// Sama väriluokitus kuin hintahälytyksen asetuksissa.
+  Color _hinnanVari(double hinta) {
+    if (hinta < _hintahalytysAsetukset.alleRaja) {
+      return Colors.green;
+    }
+
+    if (hinta > _hintahalytysAsetukset.yliRaja) {
+      return Colors.redAccent;
+    }
+
+    return Colors.amber.shade700;
+  }
+
+  String _hinnanLuokka(double hinta) {
+    if (hinta < _hintahalytysAsetukset.alleRaja) {
+      return 'Halpa';
+    }
+
+    if (hinta > _hintahalytysAsetukset.yliRaja) {
+      return 'Kallis';
+    }
+
+    return 'Keskihintainen';
   }
 
   String _muotoileHinta(double hinta) {
@@ -292,11 +355,7 @@ class _VarttihinnatKorttiState extends State<VarttihinnatKortti> {
     final alku = hinta.alkaa.toLocal();
     final loppu = hinta.paattyy.toLocal();
 
-    final vari = hinta.hintaSntKwh > _keskihinta
-        ? Colors.redAccent
-        : hinta.hintaSntKwh < _keskihinta
-            ? Colors.green
-            : Colors.amber.shade700;
+    final vari = _hinnanVari(hinta.hintaSntKwh);
 
     final paivamaara =
         '${alku.day.toString().padLeft(2, '0')}.'
@@ -362,11 +421,7 @@ class _VarttihinnatKorttiState extends State<VarttihinnatKortti> {
                 ),
               ),
               Text(
-                hinta.hintaSntKwh > _keskihinta
-                    ? 'Kallis'
-                    : hinta.hintaSntKwh < _keskihinta
-                        ? 'Edullinen'
-                        : 'Keskihinta',
+                _hinnanLuokka(hinta.hintaSntKwh),
                 style: TextStyle(
                   color: vari,
                   fontSize: 11,
@@ -493,6 +548,10 @@ class _VarttihinnatKorttiState extends State<VarttihinnatKortti> {
                                 hinnat: hinnat,
                                 maksimi: maksimi,
                                 keski: _keskihinta,
+                                halpaRaja:
+                                    _hintahalytysAsetukset.alleRaja,
+                                kallisRaja:
+                                    _hintahalytysAsetukset.yliRaja,
                                 viivaVari: viivaVari,
                                 valittuIndeksi: _valittuVartti,
                                 nykyinenIndeksi:
@@ -566,9 +625,18 @@ class _VarttihinnatKorttiState extends State<VarttihinnatKortti> {
       spacing: 10,
       runSpacing: 8,
       children: [
-        kohta(Colors.green, 'Edullinen'),
-        kohta(Colors.amber.shade700, 'Keskihinta'),
-        kohta(Colors.redAccent, 'Kallis'),
+        kohta(
+          Colors.green,
+          'Halpa alle ${_muotoileHinta(_hintahalytysAsetukset.alleRaja)}',
+        ),
+        kohta(
+          Colors.amber.shade700,
+          'Rajoitusten välissä',
+        ),
+        kohta(
+          Colors.redAccent,
+          'Kallis yli ${_muotoileHinta(_hintahalytysAsetukset.yliRaja)}',
+        ),
         kohta(Colors.deepPurpleAccent, 'Meneillään'),
       ],
     );
@@ -662,6 +730,8 @@ class _VarttihintaPainter extends CustomPainter {
   final List<PorssisahkoHinta> hinnat;
   final double maksimi;
   final double keski;
+  final double halpaRaja;
+  final double kallisRaja;
   final Color viivaVari;
   final int? valittuIndeksi;
   final int? nykyinenIndeksi;
@@ -670,14 +740,16 @@ class _VarttihintaPainter extends CustomPainter {
     required this.hinnat,
     required this.maksimi,
     required this.keski,
+    required this.halpaRaja,
+    required this.kallisRaja,
     required this.viivaVari,
     required this.valittuIndeksi,
     required this.nykyinenIndeksi,
   });
 
   Color _vari(double hinta) {
-    if (hinta < keski * 0.9) return Colors.green;
-    if (hinta > keski * 1.1) return Colors.redAccent;
+    if (hinta < halpaRaja) return Colors.green;
+    if (hinta > kallisRaja) return Colors.redAccent;
     return Colors.amber.shade700;
   }
 
@@ -721,6 +793,7 @@ class _VarttihintaPainter extends CustomPainter {
 
       // Sormella valittu palkki on sininen.
       // Muuten nykyinen vartti korostetaan violetilla.
+      // Muut palkit käyttävät hintahälytyksen rajoja.
       final palkinVari = valittu
           ? Colors.blue
           : meneillaan
@@ -780,6 +853,8 @@ class _VarttihintaPainter extends CustomPainter {
     return oldDelegate.hinnat != hinnat ||
         oldDelegate.maksimi != maksimi ||
         oldDelegate.keski != keski ||
+        oldDelegate.halpaRaja != halpaRaja ||
+        oldDelegate.kallisRaja != kallisRaja ||
         oldDelegate.viivaVari != viivaVari ||
         oldDelegate.valittuIndeksi != valittuIndeksi ||
         oldDelegate.nykyinenIndeksi != nykyinenIndeksi;
