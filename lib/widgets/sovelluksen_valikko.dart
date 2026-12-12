@@ -8,7 +8,6 @@ enum SovelluksenValikkoKohde {
   sahkolaskuri,
   saastolaskuri,
   hintahalytykset,
-  omatLaitteet,
   sopimusvertailu,
   asetukset,
 }
