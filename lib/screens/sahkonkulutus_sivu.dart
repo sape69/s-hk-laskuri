@@ -213,7 +213,8 @@ class _SahkonkulutusSivuState extends State<SahkonkulutusSivu> {
   }
 
   void _asetaTeho(double arvo) {
-    final rajattu = arvo.clamp(5.0, 50000.0);
+    final double rajattu =
+        arvo.clamp(5.0, 50000.0).toDouble();
 
     setState(() {
       _tehoW = rajattu;
@@ -228,7 +229,8 @@ class _SahkonkulutusSivuState extends State<SahkonkulutusSivu> {
     final arvo = _parseNumero(syote);
     if (arvo == null) return;
 
-    final rajattu = arvo.clamp(5.0, 50000.0);
+    final double rajattu =
+        arvo.clamp(5.0, 50000.0).toDouble();
 
     setState(() {
       _tehoW = rajattu;
@@ -238,7 +240,8 @@ class _SahkonkulutusSivuState extends State<SahkonkulutusSivu> {
   }
 
   void _asetaHinta(double arvo) {
-    final rajattu = arvo.clamp(0.0, 200.0);
+    final double rajattu =
+        arvo.clamp(0.0, 200.0).toDouble();
 
     setState(() {
       _hintaSntPerKwh = rajattu;
@@ -252,7 +255,8 @@ class _SahkonkulutusSivuState extends State<SahkonkulutusSivu> {
     if (arvo == null) return;
 
     setState(() {
-      _hintaSntPerKwh = arvo.clamp(0.0, 200.0);
+      _hintaSntPerKwh =
+          arvo.clamp(0.0, 200.0).toDouble();
     });
   }
 
