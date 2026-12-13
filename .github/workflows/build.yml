@@ -20,10 +20,10 @@ jobs:
         with:
           channel: 'stable'
 
-      - name: Luo Android-projekti yksilöllisellä tunnuksella
-        run: flutter create . --platforms=android --org com.Sape
+      - name: Luo Android-projekti
+        run: flutter create . --platforms=android --org com.sahkovire --project-name app
 
-      - name: Aseta sovelluksen nimeksi SähköVire
+      - name: Aseta sovelluksen nimi SähköVire
         run: |
           python3 - <<'PY'
           from pathlib import Path
@@ -32,37 +32,48 @@ jobs:
           path = Path("android/app/src/main/AndroidManifest.xml")
           content = path.read_text(encoding="utf-8")
 
-          def update_application(match):
-              tag = match.group(0)
-
-              if re.search(r'android:label="[^"]*"', tag):
-                  tag = re.sub(
-                      r'android:label="[^"]*"',
-                      'android:label="SähköVire"',
-                      tag,
-                      count=1
-                  )
-              else:
-                  tag = tag.replace(
-                      "<application",
-                      '<application android:label="SähköVire"',
-                      1
-                  )
-
-              return tag
-
           content, count = re.subn(
-              r'<application\b[^>]*>',
-              update_application,
+              r'(<application\b[^>]*?)(>)',
+              lambda m: re.sub(
+                  r'\s+android:label="[^"]*"',
+                  '',
+                  m.group(1)
+              ) + ' android:label="SähköVire"' + m.group(2),
               content,
               count=1
           )
 
           if count != 1:
-              raise SystemExit("AndroidManifest.xml: application-elementtiä ei löytynyt.")
+              raise SystemExit("AndroidManifest.xml application-elementtiä ei löytynyt.")
 
           path.write_text(content, encoding="utf-8")
           print("Sovelluksen nimeksi asetettu SähköVire.")
+          PY
+
+      - name: Varmista sovellustunnus
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          path = Path("android/app/build.gradle.kts")
+          if not path.exists():
+              raise SystemExit("build.gradle.kts-tiedostoa ei löytynyt.")
+
+          content = path.read_text(encoding="utf-8")
+
+          if re.search(r'applicationId\s*=', content):
+              content = re.sub(
+                  r'applicationId\s*=\s*"[^"]*"',
+                  'applicationId = "com.sahkovire.app"',
+                  content,
+                  count=1
+              )
+          else:
+              raise SystemExit("applicationId-asetusta ei löytynyt.")
+
+          path.write_text(content, encoding="utf-8")
+          print("Sovellustunnus: com.sahkovire.app")
           PY
 
       - name: Luo SähköVire-sovelluskuvakkeet
@@ -77,7 +88,7 @@ jobs:
 
           if not source.exists():
               raise SystemExit(
-                  "Sovelluskuvaketta ei löytynyt: assets/images/sahkovire_icon.png"
+                  "Kuvaketta ei löytynyt: assets/images/sahkovire_icon.png"
               )
 
           image = Image.open(source).convert("RGBA")
@@ -104,8 +115,6 @@ jobs:
               icon.save(target_dir / "ic_launcher.png", optimize=True)
               icon.save(target_dir / "ic_launcher_round.png", optimize=True)
 
-          # Poistetaan oletusarvoiset adaptiiviset kuvakkeet,
-          # jotta Android käyttää uusia PNG-kuvakkeita.
           adaptive_dir = res / "mipmap-anydpi-v26"
 
           if adaptive_dir.exists():
@@ -114,7 +123,7 @@ jobs:
                   if file.exists():
                       file.unlink()
 
-          print("SähköVire-kuvakkeet luotu kaikkiin Android-kokoihin.")
+          print("SähköVire-kuvakkeet luotu.")
           PY
 
       - name: Varmista internet-käyttöoikeus
@@ -123,9 +132,9 @@ jobs:
           from pathlib import Path
 
           path = Path("android/app/src/main/AndroidManifest.xml")
-          content = path.read_text()
+          content = path.read_text(encoding="utf-8")
 
-          permission = '    <uses-permission android:name="android.permission.INTERNET"/>'
+          permission = '<uses-permission android:name="android.permission.INTERNET"/>'
 
           if "android.permission.INTERNET" not in content:
               content = content.replace(
@@ -133,9 +142,9 @@ jobs:
                   permission + "\n    <application",
                   1
               )
-              path.write_text(content)
+              path.write_text(content, encoding="utf-8")
 
-          print("INTERNET-käyttöoikeus tarkistettu.")
+          print("Internet-käyttöoikeus tarkistettu.")
           PY
 
       - name: Ota Android desugaring käyttöön
@@ -143,61 +152,31 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
 
-          kts = Path("android/app/build.gradle.kts")
-          groovy = Path("android/app/build.gradle")
+          path = Path("android/app/build.gradle.kts")
+          content = path.read_text(encoding="utf-8")
 
-          if kts.exists():
-              path = kts
-              content = path.read_text()
+          if "isCoreLibraryDesugaringEnabled = true" not in content:
+              if "compileOptions {" not in content:
+                  raise SystemExit("compileOptions-lohkoa ei löytynyt.")
 
-              if "isCoreLibraryDesugaringEnabled = true" not in content:
-                  if "compileOptions {" not in content:
-                      raise SystemExit("compileOptions-lohkoa ei löytynyt.")
+              content = content.replace(
+                  "compileOptions {",
+                  "compileOptions {\n        isCoreLibraryDesugaringEnabled = true",
+                  1
+              )
 
+          if "desugar_jdk_libs" not in content:
+              if "dependencies {" not in content:
+                  content += '\n\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n}\n'
+              else:
                   content = content.replace(
-                      "compileOptions {",
-                      "compileOptions {\n        isCoreLibraryDesugaringEnabled = true",
+                      "dependencies {",
+                      'dependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")',
                       1
                   )
 
-              if "desugar_jdk_libs" not in content:
-                  if "dependencies {" not in content:
-                      content += '\n\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n}\n'
-                  else:
-                      content = content.replace(
-                          "dependencies {",
-                          'dependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")',
-                          1
-                      )
-
-          elif groovy.exists():
-              path = groovy
-              content = path.read_text()
-
-              if "coreLibraryDesugaringEnabled true" not in content:
-                  if "compileOptions {" not in content:
-                      raise SystemExit("compileOptions-lohkoa ei löytynyt.")
-
-                  content = content.replace(
-                      "compileOptions {",
-                      "compileOptions {\n        coreLibraryDesugaringEnabled true",
-                      1
-                  )
-
-              if "desugar_jdk_libs" not in content:
-                  if "dependencies {" not in content:
-                      content += "\n\ndependencies {\n    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'\n}\n"
-                  else:
-                      content = content.replace(
-                          "dependencies {",
-                          "dependencies {\n    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'",
-                          1
-                      )
-          else:
-              raise SystemExit("Androidin build.gradle-tiedostoa ei löytynyt.")
-
-          path.write_text(content)
-          print("Core library desugaring otettu käyttöön.")
+          path.write_text(content, encoding="utf-8")
+          print("Desugaring käytössä.")
           PY
 
       - name: Pura keystore ja luo key.properties
@@ -210,21 +189,17 @@ jobs:
           storeFile=upload-keystore.jks
           EOF
 
-      - name: Ota release-allekirjoitus käyttöön build.gradle.kts-tiedostossa
+      - name: Ota release-allekirjoitus käyttöön
         run: |
           python3 - <<'PY'
-          import pathlib
+          from pathlib import Path
 
-          p = pathlib.Path("android/app/build.gradle.kts")
+          p = Path("android/app/build.gradle.kts")
+          txt = p.read_text(encoding="utf-8")
 
-          if not p.exists():
-              p = pathlib.Path("android/app/build.gradle")
-
-          txt = p.read_text()
-
-          sign_cfg = """
-          import java.util.Properties
+          imports = """import java.util.Properties
           import java.io.FileInputStream
+
           val keystoreProperties = Properties()
           val keystorePropertiesFile = rootProject.file("key.properties")
           if (keystorePropertiesFile.exists()) {
@@ -232,39 +207,30 @@ jobs:
           }
           """
 
-          if "build.gradle.kts" in p.name:
-              if 'signingConfigs.create("release")' not in txt:
-                  txt = sign_cfg + txt.replace(
-                      'signingConfig = signingConfigs.getByName("debug")',
-                      """signingConfigs.create("release") {
-                          keyAlias = keystoreProperties.getProperty("keyAlias")
-                          keyPassword = keystoreProperties.getProperty("keyPassword")
-                          storeFile = file(keystoreProperties.getProperty("storeFile"))
-                          storePassword = keystoreProperties.getProperty("storePassword")
-                      }
-                      signingConfig = signingConfigs.getByName("release")"""
-                  )
-          else:
-              if "signingConfigs.create" not in txt:
-                  groovy_sign_cfg = """
-          def keystoreProperties = new Properties()
-          def keystorePropertiesFile = rootProject.file("key.properties")
-          if (keystorePropertiesFile.exists()) {
-              keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
-          }
-          """
-                  txt = groovy_sign_cfg + txt.replace(
-                      "signingConfig signingConfigs.debug",
-                      """signingConfig signingConfigs.create("release") {
-                          keyAlias keystoreProperties["keyAlias"]
-                          keyPassword keystoreProperties["keyPassword"]
-                          storeFile file(keystoreProperties["storeFile"])
-                          storePassword keystoreProperties["storePassword"]
-                      }"""
-                  )
+          if "val keystoreProperties = Properties()" not in txt:
+              txt = imports + "\n" + txt
 
-          p.write_text(txt)
-          print("Release-allekirjoitus tarkistettu.")
+          if 'create("release")' not in txt:
+              signing = """
+              signingConfigs {
+                  create("release") {
+                      keyAlias = keystoreProperties.getProperty("keyAlias")
+                      keyPassword = keystoreProperties.getProperty("keyPassword")
+                      storeFile = file(keystoreProperties.getProperty("storeFile"))
+                      storePassword = keystoreProperties.getProperty("storePassword")
+                  }
+              }
+              """
+
+              txt = txt.replace("buildTypes {", signing + "\n    buildTypes {", 1)
+
+          txt = txt.replace(
+              "signingConfig = signingConfigs.getByName(\"debug\")",
+              'signingConfig = signingConfigs.getByName("release")'
+          )
+
+          p.write_text(txt, encoding="utf-8")
+          print("Release-allekirjoitus asetettu.")
           PY
 
       - name: Hae paketit ja käännä APK + AAB
@@ -276,7 +242,7 @@ jobs:
       - name: Tallenna valmiit asennustiedostot
         uses: actions/upload-artifact@v5
         with:
-          name: signed-android-builds
+          name: sahkovire-android-builds
           path: |
             build/app/outputs/flutter-apk/app-release.apk
             build/app/outputs/bundle/release/app-release.aab
