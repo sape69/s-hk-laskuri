@@ -23,6 +23,100 @@ jobs:
       - name: Luo Android-projekti yksilöllisellä tunnuksella
         run: flutter create . --platforms=android --org com.Sape
 
+      - name: Aseta sovelluksen nimeksi SähköVire
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          path = Path("android/app/src/main/AndroidManifest.xml")
+          content = path.read_text(encoding="utf-8")
+
+          def update_application(match):
+              tag = match.group(0)
+
+              if re.search(r'android:label="[^"]*"', tag):
+                  tag = re.sub(
+                      r'android:label="[^"]*"',
+                      'android:label="SähköVire"',
+                      tag,
+                      count=1
+                  )
+              else:
+                  tag = tag.replace(
+                      "<application",
+                      '<application android:label="SähköVire"',
+                      1
+                  )
+
+              return tag
+
+          content, count = re.subn(
+              r'<application\b[^>]*>',
+              update_application,
+              content,
+              count=1
+          )
+
+          if count != 1:
+              raise SystemExit("AndroidManifest.xml: application-elementtiä ei löytynyt.")
+
+          path.write_text(content, encoding="utf-8")
+          print("Sovelluksen nimeksi asetettu SähköVire.")
+          PY
+
+      - name: Luo SähköVire-sovelluskuvakkeet
+        run: |
+          python3 -m pip install Pillow
+
+          python3 - <<'PY'
+          from pathlib import Path
+          from PIL import Image
+
+          source = Path("assets/images/sahkovire_icon.png")
+
+          if not source.exists():
+              raise SystemExit(
+                  "Sovelluskuvaketta ei löytynyt: assets/images/sahkovire_icon.png"
+              )
+
+          image = Image.open(source).convert("RGBA")
+
+          sizes = {
+              "mipmap-mdpi": 48,
+              "mipmap-hdpi": 72,
+              "mipmap-xhdpi": 96,
+              "mipmap-xxhdpi": 144,
+              "mipmap-xxxhdpi": 192,
+          }
+
+          res = Path("android/app/src/main/res")
+
+          for folder, size in sizes.items():
+              target_dir = res / folder
+              target_dir.mkdir(parents=True, exist_ok=True)
+
+              icon = image.resize(
+                  (size, size),
+                  Image.Resampling.LANCZOS
+              )
+
+              icon.save(target_dir / "ic_launcher.png", optimize=True)
+              icon.save(target_dir / "ic_launcher_round.png", optimize=True)
+
+          # Poistetaan oletusarvoiset adaptiiviset kuvakkeet,
+          # jotta Android käyttää uusia PNG-kuvakkeita.
+          adaptive_dir = res / "mipmap-anydpi-v26"
+
+          if adaptive_dir.exists():
+              for name in ("ic_launcher.xml", "ic_launcher_round.xml"):
+                  file = adaptive_dir / name
+                  if file.exists():
+                      file.unlink()
+
+          print("SähköVire-kuvakkeet luotu kaikkiin Android-kokoihin.")
+          PY
+
       - name: Varmista internet-käyttöoikeus
         run: |
           python3 - <<'PY'
