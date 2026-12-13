@@ -62,14 +62,14 @@ jobs:
 
           content = path.read_text(encoding="utf-8")
 
-          if re.search(r'applicationId\s*=', content):
-              content = re.sub(
-                  r'applicationId\s*=\s*"[^"]*"',
-                  'applicationId = "com.sahkovire.app"',
-                  content,
-                  count=1
-              )
-          else:
+          content, count = re.subn(
+              r'applicationId\s*=\s*"[^"]*"',
+              'applicationId = "com.sahkovire.app"',
+              content,
+              count=1
+          )
+
+          if count != 1:
               raise SystemExit("applicationId-asetusta ei löytynyt.")
 
           path.write_text(content, encoding="utf-8")
@@ -199,7 +199,33 @@ jobs:
 
           imports = """import java.util.Properties
           import java.io.FileInputStream
+          """
 
+          if "import java.util.Properties" not in txt:
+              txt = imports + "\n" + txt
+
+          if "val keystoreProperties = Properties()" not in txt:
+              start = txt.find("plugins {")
+              if start == -1:
+                  raise SystemExit("Gradlen plugins-lohkoa ei löytynyt.")
+
+              depth = 0
+              end = -1
+
+              for i in range(start, len(txt)):
+                  if txt[i] == "{":
+                      depth += 1
+                  elif txt[i] == "}":
+                      depth -= 1
+                      if depth == 0:
+                          end = i + 1
+                          break
+
+              if end == -1:
+                  raise SystemExit("plugins-lohkon sulkevaa aaltosulkua ei löytynyt.")
+
+              properties = """
+          
           val keystoreProperties = Properties()
           val keystorePropertiesFile = rootProject.file("key.properties")
           if (keystorePropertiesFile.exists()) {
@@ -207,8 +233,7 @@ jobs:
           }
           """
 
-          if "val keystoreProperties = Properties()" not in txt:
-              txt = imports + "\n" + txt
+              txt = txt[:end] + properties + txt[end:]
 
           if 'create("release")' not in txt:
               signing = """
@@ -222,12 +247,22 @@ jobs:
               }
               """
 
-              txt = txt.replace("buildTypes {", signing + "\n    buildTypes {", 1)
+              if "buildTypes {" not in txt:
+                  raise SystemExit("buildTypes-lohkoa ei löytynyt.")
 
-          txt = txt.replace(
-              "signingConfig = signingConfigs.getByName(\"debug\")",
-              'signingConfig = signingConfigs.getByName("release")'
-          )
+              txt = txt.replace(
+                  "buildTypes {",
+                  signing + "\n    buildTypes {",
+                  1
+              )
+
+          if 'signingConfig = signingConfigs.getByName("debug")' in txt:
+              txt = txt.replace(
+                  'signingConfig = signingConfigs.getByName("debug")',
+                  'signingConfig = signingConfigs.getByName("release")'
+              )
+          elif 'signingConfig = signingConfigs.getByName("release")' not in txt:
+              raise SystemExit("Release-allekirjoituksen kohtaa ei löytynyt.")
 
           p.write_text(txt, encoding="utf-8")
           print("Release-allekirjoitus asetettu.")
