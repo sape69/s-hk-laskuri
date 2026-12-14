@@ -11,7 +11,6 @@ import '../widgets/hintahalytys_kortti.dart';
 import '../widgets/sovelluksen_valikko.dart';
 
 import 'sahkonkulutus_sivu.dart';
-import 'saasto_laskuri_sivu.dart';
 import 'hintahalytykset_sivu.dart';
 import 'sopimusvertailu_sivu.dart';
 import 'asetukset_sivu.dart';
@@ -273,10 +272,6 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
 
       case SovelluksenValikkoKohde.sahkolaskuri:
         sivu = const SahkonkulutusSivu();
-        break;
-
-      case SovelluksenValikkoKohde.saastolaskuri:
-        sivu = const SaastoLaskuriSivu();
         break;
 
       case SovelluksenValikkoKohde.hintahalytykset:
