@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 enum SovelluksenValikkoKohde {
   etusivu,
   sahkolaskuri,
-  saastolaskuri,
   hintahalytykset,
   sopimusvertailu,
   asetukset,
@@ -43,14 +42,8 @@ class SovelluksenValikko extends StatelessWidget {
                   _valikkokohta(
                     context,
                     kohde: SovelluksenValikkoKohde.sahkolaskuri,
-                    otsikko: 'Sähkönkulutus ja laskuri',
+                    otsikko: 'Sähkönkulutus ja säästö',
                     kuvake: Icons.calculate_outlined,
-                  ),
-                  _valikkokohta(
-                    context,
-                    kohde: SovelluksenValikkoKohde.saastolaskuri,
-                    otsikko: 'Säästölaskuri',
-                    kuvake: Icons.savings_outlined,
                   ),
                   _valikkokohta(
                     context,
