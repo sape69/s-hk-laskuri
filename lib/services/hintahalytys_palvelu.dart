@@ -47,11 +47,11 @@ class HintahalytysPalvelu {
   static const String _yliRajaAvain =
       'hintahalytys_yli_raja_v1';
 
-  static const String _viimeisinAlleAvain =
-      'hintahalytys_viimeisin_alle_v1';
+  static const String _alleIlmoitusValmisAvain =
+      'hintahalytys_alle_ilmoitus_valmis_v2';
 
-  static const String _viimeisinYliAvain =
-      'hintahalytys_viimeisin_yli_v1';
+  static const String _yliIlmoitusValmisAvain =
+      'hintahalytys_yli_ilmoitus_valmis_v2';
 
   final FlutterLocalNotificationsPlugin _ilmoitukset =
       FlutterLocalNotificationsPlugin();
@@ -59,9 +59,6 @@ class HintahalytysPalvelu {
   bool _alustettu = false;
 
   /// Alustaa Android-ilmoitukset.
-  ///
-  /// Käyttöliittymästä alustettaessa pyydetään ilmoituslupa.
-  /// Taustatehtävässä lupa voidaan jättää pyytämättä.
   Future<void> alusta({
     bool pyydaIlmoituslupaa = true,
   }) async {
@@ -127,12 +124,15 @@ class HintahalytysPalvelu {
     );
   }
 
-  /// Tarkistaa tämänhetkisen hintajakson ja lähettää tarvittaessa ilmoituksen.
+  /// Tarkistaa nykyisen hintajakson ja ilmoittaa vain rajan ylityksestä.
   ///
-  /// Sama hintajakso aiheuttaa kummallekin hälytykselle
-  /// korkeintaan yhden ilmoituksen.
+  /// Halvan hinnan ilmoitus lähetetään, kun hinta laskee rajan alle.
+  /// Uusi ilmoitus sallitaan vasta hinnan palattua rajalle tai sen yli.
   ///
-  /// Taustatehtävässä ilmoituslupaa ei pyydetä uudelleen.
+  /// Kalliin hinnan ilmoitus lähetetään, kun hinta nousee rajan yli.
+  /// Uusi ilmoitus sallitaan vasta hinnan palattua rajalle tai sen alle.
+  ///
+  /// Ilmoituksen tila tallennetaan, joten esto toimii myös taustalla.
   Future<void> tarkistaHinta(
     List<PorssisahkoHinta> hinnat, {
     bool pyydaIlmoituslupaa = true,
@@ -167,46 +167,66 @@ class HintahalytysPalvelu {
     if (nykyinen == null) return;
 
     final prefs = await SharedPreferences.getInstance();
-
-    final jaksoAvain = nykyinen.alkaa.toIso8601String();
     final hinta = nykyinen.hintaSntKwh;
 
-    if (asetukset.alleKaytossa &&
-        hinta < asetukset.alleRaja) {
-      final viimeisin = prefs.getString(_viimeisinAlleAvain);
+    // HALPA HINTA: ilmoitus vain kerran alituksen aikana.
+    if (asetukset.alleKaytossa) {
+      final ilmoitusValmis =
+          prefs.getBool(_alleIlmoitusValmisAvain) ?? true;
 
-      if (viimeisin != jaksoAvain) {
-        await _naytaIlmoitus(
-          id: 1001,
-          otsikko: 'Sähkö on nyt edullista!',
-          viesti:
-              'Sähkön hinta on ${_muotoileHinta(hinta)} c/kWh. '
-              'Asettamasi raja on ${_muotoileHinta(asetukset.alleRaja)} c/kWh.',
-        );
+      if (hinta < asetukset.alleRaja) {
+        if (ilmoitusValmis) {
+          await _naytaIlmoitus(
+            id: 1001,
+            otsikko: 'Sähkö on nyt edullista!',
+            viesti:
+                'Sähkön hinta on ${_muotoileHinta(hinta)} c/kWh. '
+                'Asettamasi raja on '
+                '${_muotoileHinta(asetukset.alleRaja)} c/kWh.',
+          );
 
-        await prefs.setString(
-          _viimeisinAlleAvain,
-          jaksoAvain,
+          await prefs.setBool(
+            _alleIlmoitusValmisAvain,
+            false,
+          );
+        }
+      } else if (!ilmoitusValmis) {
+        // Hinta palasi rajan tasolle tai sen yläpuolelle.
+        // Seuraava alitus voi lähettää uuden ilmoituksen.
+        await prefs.setBool(
+          _alleIlmoitusValmisAvain,
+          true,
         );
       }
     }
 
-    if (asetukset.yliKaytossa &&
-        hinta > asetukset.yliRaja) {
-      final viimeisin = prefs.getString(_viimeisinYliAvain);
+    // KALLIS HINTA: ilmoitus vain kerran ylityksen aikana.
+    if (asetukset.yliKaytossa) {
+      final ilmoitusValmis =
+          prefs.getBool(_yliIlmoitusValmisAvain) ?? true;
 
-      if (viimeisin != jaksoAvain) {
-        await _naytaIlmoitus(
-          id: 1002,
-          otsikko: 'Sähkö on nyt kallista!',
-          viesti:
-              'Sähkön hinta on ${_muotoileHinta(hinta)} c/kWh. '
-              'Asettamasi raja on ${_muotoileHinta(asetukset.yliRaja)} c/kWh.',
-        );
+      if (hinta > asetukset.yliRaja) {
+        if (ilmoitusValmis) {
+          await _naytaIlmoitus(
+            id: 1002,
+            otsikko: 'Sähkö on nyt kallista!',
+            viesti:
+                'Sähkön hinta on ${_muotoileHinta(hinta)} c/kWh. '
+                'Asettamasi raja on '
+                '${_muotoileHinta(asetukset.yliRaja)} c/kWh.',
+          );
 
-        await prefs.setString(
-          _viimeisinYliAvain,
-          jaksoAvain,
+          await prefs.setBool(
+            _yliIlmoitusValmisAvain,
+            false,
+          );
+        }
+      } else if (!ilmoitusValmis) {
+        // Hinta palasi rajan tasolle tai sen alapuolelle.
+        // Seuraava ylitys voi lähettää uuden ilmoituksen.
+        await prefs.setBool(
+          _yliIlmoitusValmisAvain,
+          true,
         );
       }
     }
