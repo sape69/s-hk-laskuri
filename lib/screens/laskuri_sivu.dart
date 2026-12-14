@@ -10,7 +10,6 @@ import '../widgets/nykyinen_sahkonhinta_kortti.dart';
 import '../widgets/hintahalytys_kortti.dart';
 import '../widgets/sovelluksen_valikko.dart';
 
-import 'porssisahko_sivu.dart';
 import 'sahkonkulutus_sivu.dart';
 import 'saasto_laskuri_sivu.dart';
 import 'hintahalytykset_sivu.dart';
@@ -272,10 +271,6 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
       case SovelluksenValikkoKohde.etusivu:
         return;
 
-      case SovelluksenValikkoKohde.porssisahko:
-        sivu = const PorssisahkoSivu();
-        break;
-
       case SovelluksenValikkoKohde.sahkolaskuri:
         sivu = const SahkonkulutusSivu();
         break;
@@ -323,7 +318,7 @@ class _LaskuriSivuState extends State<LaskuriSivu> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Sähkölaskuri'),
+        title: const Text('SähköVire'),
         centerTitle: true,
       ),
       drawer: SovelluksenValikko(
