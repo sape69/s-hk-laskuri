@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 /// Sovelluksen navigointikohteet.
 enum SovelluksenValikkoKohde {
   etusivu,
-  porssisahko,
   sahkolaskuri,
   saastolaskuri,
   hintahalytykset,
@@ -43,12 +42,6 @@ class SovelluksenValikko extends StatelessWidget {
                   const Divider(indent: 16, endIndent: 16),
                   _valikkokohta(
                     context,
-                    kohde: SovelluksenValikkoKohde.porssisahko,
-                    otsikko: 'Pörssisähkön hinnat',
-                    kuvake: Icons.show_chart,
-                  ),
-                  _valikkokohta(
-                    context,
                     kohde: SovelluksenValikkoKohde.sahkolaskuri,
                     otsikko: 'Sähkönkulutus ja laskuri',
                     kuvake: Icons.calculate_outlined,
@@ -85,7 +78,7 @@ class SovelluksenValikko extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.all(16),
               child: Text(
-                'Sähkölaskuri',
+                'SähköVire',
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       color: Theme.of(context)
                           .colorScheme
@@ -114,7 +107,7 @@ class SovelluksenValikko extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           Text(
-            'SÄHKÖLASKURI',
+            'SÄHKÖVIRE',
             style: Theme.of(context).textTheme.titleLarge?.copyWith(
                   fontWeight: FontWeight.bold,
                   color: Theme.of(context).colorScheme.onPrimaryContainer,
