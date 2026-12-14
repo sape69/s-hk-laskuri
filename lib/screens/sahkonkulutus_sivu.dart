@@ -4,12 +4,14 @@ import 'package:flutter/material.dart';
 import '../models/tallennettu_laite.dart';
 import '../services/laskenta_palvelu.dart';
 import '../services/laite_varasto.dart';
+import '../services/porssisahko_palvelu.dart';
 import '../widgets/laskurin_saatimet.dart';
 import '../widgets/tulos_kortti.dart';
 import '../widgets/laite_lista.dart';
 import '../widgets/laite_muokkaus_dialogi.dart';
+import '../widgets/saasto_laskuri_kortti.dart';
 
-/// Yhdistetty sähkönkulutuslaskuri ja omien laitteiden hallinta.
+/// Yhdistetty sähkönkulutus-, laite- ja säästölaskuri.
 class SahkonkulutusSivu extends StatefulWidget {
   const SahkonkulutusSivu({super.key});
 
@@ -20,13 +22,16 @@ class SahkonkulutusSivu extends StatefulWidget {
 
 class _SahkonkulutusSivuState extends State<SahkonkulutusSivu> {
   final LaiteVarasto _varasto = LaiteVarasto();
+  final PorssisahkoPalvelu _porssiPalvelu =
+      PorssisahkoPalvelu();
 
   late final TextEditingController _tehoController;
   late final TextEditingController _hintaController;
 
   List<TallennettuLaite> _laitteet = [];
-  String? _valittuLaiteId;
+  List<PorssisahkoHinta> _saastoHinnat = [];
 
+  String? _valittuLaiteId;
   String _valittuLaite = 'Oma laskelma';
 
   double _tehoW = 6000;
@@ -37,6 +42,8 @@ class _SahkonkulutusSivuState extends State<SahkonkulutusSivu> {
 
   bool _ladataan = true;
   bool _tallennetaan = false;
+  bool _haetaanSaastohintoja = false;
+  String? _saastoVirhe;
 
   @override
   void initState() {
@@ -51,12 +58,14 @@ class _SahkonkulutusSivuState extends State<SahkonkulutusSivu> {
     );
 
     _lataaLaitteet();
+    _haeSaastohinnat();
   }
 
   @override
   void dispose() {
     _tehoController.dispose();
     _hintaController.dispose();
+    _porssiPalvelu.dispose();
     super.dispose();
   }
 
@@ -84,6 +93,47 @@ class _SahkonkulutusSivuState extends State<SahkonkulutusSivu> {
           content: Text('Laitteiden lataaminen epäonnistui.'),
         ),
       );
+    }
+  }
+
+  Future<void> _haeSaastohinnat({
+    bool ohitaValimuisti = false,
+  }) async {
+    if (_haetaanSaastohintoja) return;
+
+    setState(() {
+      _haetaanSaastohintoja = true;
+      _saastoVirhe = null;
+    });
+
+    try {
+      final hinnat =
+          await _porssiPalvelu.haeSeuraavan24hHinnat(
+        ohitaValimuisti: ohitaValimuisti,
+      );
+
+      if (!mounted) return;
+
+      setState(() {
+        _saastoHinnat = hinnat;
+        _haetaanSaastohintoja = false;
+
+        if (hinnat.isEmpty) {
+          _saastoVirhe =
+              'Hintatietoja ei ole tällä hetkellä saatavilla.';
+        }
+      });
+    } catch (e) {
+      debugPrint('Säästölaskurin hintojen haku epäonnistui: $e');
+
+      if (!mounted) return;
+
+      setState(() {
+        _haetaanSaastohintoja = false;
+        _saastoVirhe =
+            'Hintojen hakeminen epäonnistui. '
+            'Tarkista internetyhteys ja yritä uudelleen.';
+      });
     }
   }
 
@@ -435,8 +485,19 @@ class _SahkonkulutusSivuState extends State<SahkonkulutusSivu> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Sähkönkulutus ja laskuri'),
+        title: const Text('Sähkönkulutus ja säästö'),
         centerTitle: true,
+        actions: [
+          IconButton(
+            tooltip: 'Päivitä säästölaskurin hinnat',
+            onPressed: _haetaanSaastohintoja
+                ? null
+                : () => _haeSaastohinnat(
+                      ohitaValimuisti: true,
+                    ),
+            icon: const Icon(Icons.refresh),
+          ),
+        ],
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _ladataan ? null : _lisaaLaite,
@@ -470,6 +531,33 @@ class _SahkonkulutusSivuState extends State<SahkonkulutusSivu> {
                   onPoista: _poistaLaite,
                 ),
                 const SizedBox(height: 16),
+                SaastoLaskuriKortti(
+                  hinnat: _saastoHinnat,
+                  tehoW: _tehoW,
+                  tunnit: _tunnitPaivassa,
+                ),
+                if (_haetaanSaastohintoja)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 8),
+                    child: Center(
+                      child: Text(
+                        'Päivitetään säästölaskurin hintoja...',
+                      ),
+                    ),
+                  ),
+                if (_saastoVirhe != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                      _saastoVirhe!,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+                const SizedBox(height: 16),
                 _lisatieto(context),
               ],
             ),
@@ -493,7 +581,7 @@ class _SahkonkulutusSivuState extends State<SahkonkulutusSivu> {
                 const SizedBox(width: 12),
                 const Expanded(
                   child: Text(
-                    'SÄHKÖNKULUTUSLASKURI',
+                    'SÄHKÖNKULUTUS JA SÄÄSTÖ',
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: 17,
@@ -504,9 +592,8 @@ class _SahkonkulutusSivuState extends State<SahkonkulutusSivu> {
             ),
             const SizedBox(height: 10),
             const Text(
-              'Lisää kotisi sähkölaitteet, valitse laskettava laite '
-              'ja seuraa kulutusta sekä kustannuksia päivä-, kuukausi- '
-              'tai vuositasolla.',
+              'Hallitse sähkölaitteitasi, laske niiden kulutus '
+              'ja selvitä, milloin sähkön käyttö on edullisinta.',
             ),
           ],
         ),
@@ -747,9 +834,10 @@ class _SahkonkulutusSivuState extends State<SahkonkulutusSivu> {
             Expanded(
               child: Text(
                 'Laskelmat perustuvat laitteiden ilmoitettuun tehoon, '
-                'päivittäiseen käyttöaikaan ja tallennettuun sähkön '
-                'hintaan. Todellinen kulutus vaihtelee laitteen '
-                'mallin ja käyttötavan mukaan.',
+                'päivittäiseen käyttöaikaan ja sähkön hintaan. '
+                'Säästölaskurin arvio perustuu saatavilla oleviin '
+                'pörssisähkön hintoihin. Todellinen kulutus ja säästö '
+                'voivat vaihdella.',
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ),
