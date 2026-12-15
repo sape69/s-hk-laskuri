@@ -31,25 +31,47 @@ void hintahalytysTaustaKasittelija() {
 
       final asetukset = await ilmoitusPalvelu.haeAsetukset();
 
+      final nykyisetKaytossa =
+          asetukset.alleKaytossa || asetukset.yliKaytossa;
+
+      final huomisenKaytossa =
+          asetukset.huominenHalpaKaytossa ||
+          asetukset.huominenKallisKaytossa;
+
       // Ei tehdä turhaa verkkohakua, jos hälytykset
       // eivät ole käytössä.
-      if (!asetukset.alleKaytossa &&
-          !asetukset.yliKaytossa) {
+      if (!nykyisetKaytossa && !huomisenKaytossa) {
         return true;
       }
 
       final hintaPalvelu = PorssisahkoPalvelu();
 
       try {
-        final hinnat =
-            await hintaPalvelu.haeSeuraavan24hHinnat(
-          ohitaValimuisti: true,
-        );
+        // Nykyisen vuorokauden ja seuraavan 24 tunnin hälytykset.
+        if (nykyisetKaytossa) {
+          final hinnat =
+              await hintaPalvelu.haeSeuraavan24hHinnat(
+            ohitaValimuisti: true,
+          );
 
-        await ilmoitusPalvelu.tarkistaHinta(
-          hinnat,
-          pyydaIlmoituslupaa: false,
-        );
+          await ilmoitusPalvelu.tarkistaHinta(
+            hinnat,
+            pyydaIlmoituslupaa: false,
+          );
+        }
+
+        // Huomisen halvimman ja kalleimman hinnan hälytykset.
+        if (huomisenKaytossa) {
+          final huomisenHinnat =
+              await hintaPalvelu.haeHuomisenHinnat(
+            ohitaValimuisti: true,
+          );
+
+          await ilmoitusPalvelu.tarkistaHuomisenHinnat(
+            huomisenHinnat,
+            pyydaIlmoituslupaa: false,
+          );
+        }
       } finally {
         hintaPalvelu.dispose();
       }
