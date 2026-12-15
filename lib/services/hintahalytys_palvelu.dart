@@ -11,11 +11,17 @@ class HintahalytysAsetukset {
   final bool yliKaytossa;
   final double yliRaja;
 
+  // Huomisen hintahälytykset käyttävät samoja hintarajoja.
+  final bool huominenHalpaKaytossa;
+  final bool huominenKallisKaytossa;
+
   const HintahalytysAsetukset({
     this.alleKaytossa = false,
     this.alleRaja = 5.0,
     this.yliKaytossa = false,
     this.yliRaja = 15.0,
+    this.huominenHalpaKaytossa = false,
+    this.huominenKallisKaytossa = false,
   });
 
   HintahalytysAsetukset copyWith({
@@ -23,12 +29,18 @@ class HintahalytysAsetukset {
     double? alleRaja,
     bool? yliKaytossa,
     double? yliRaja,
+    bool? huominenHalpaKaytossa,
+    bool? huominenKallisKaytossa,
   }) {
     return HintahalytysAsetukset(
       alleKaytossa: alleKaytossa ?? this.alleKaytossa,
       alleRaja: alleRaja ?? this.alleRaja,
       yliKaytossa: yliKaytossa ?? this.yliKaytossa,
       yliRaja: yliRaja ?? this.yliRaja,
+      huominenHalpaKaytossa:
+          huominenHalpaKaytossa ?? this.huominenHalpaKaytossa,
+      huominenKallisKaytossa:
+          huominenKallisKaytossa ?? this.huominenKallisKaytossa,
     );
   }
 }
@@ -47,11 +59,23 @@ class HintahalytysPalvelu {
   static const String _yliRajaAvain =
       'hintahalytys_yli_raja_v1';
 
+  static const String _huominenHalpaAvain =
+      'hintahalytys_huominen_halpa_v1';
+
+  static const String _huominenKallisAvain =
+      'hintahalytys_huominen_kallis_v1';
+
   static const String _alleIlmoitusValmisAvain =
       'hintahalytys_alle_ilmoitus_valmis_v2';
 
   static const String _yliIlmoitusValmisAvain =
       'hintahalytys_yli_ilmoitus_valmis_v2';
+
+  static const String _huominenHalpaIlmoitettuAvain =
+      'hintahalytys_huominen_halpa_ilmoitettu_v1';
+
+  static const String _huominenKallisIlmoitettuAvain =
+      'hintahalytys_huominen_kallis_ilmoitettu_v1';
 
   final FlutterLocalNotificationsPlugin _ilmoitukset =
       FlutterLocalNotificationsPlugin();
@@ -94,6 +118,10 @@ class HintahalytysPalvelu {
       alleRaja: prefs.getDouble(_alleRajaAvain) ?? 5.0,
       yliKaytossa: prefs.getBool(_yliKaytossaAvain) ?? false,
       yliRaja: prefs.getDouble(_yliRajaAvain) ?? 15.0,
+      huominenHalpaKaytossa:
+          prefs.getBool(_huominenHalpaAvain) ?? false,
+      huominenKallisKaytossa:
+          prefs.getBool(_huominenKallisAvain) ?? false,
     );
   }
 
@@ -121,6 +149,16 @@ class HintahalytysPalvelu {
     await prefs.setDouble(
       _yliRajaAvain,
       asetukset.yliRaja,
+    );
+
+    await prefs.setBool(
+      _huominenHalpaAvain,
+      asetukset.huominenHalpaKaytossa,
+    );
+
+    await prefs.setBool(
+      _huominenKallisAvain,
+      asetukset.huominenKallisKaytossa,
     );
   }
 
@@ -191,8 +229,6 @@ class HintahalytysPalvelu {
           );
         }
       } else if (!ilmoitusValmis) {
-        // Hinta palasi rajan tasolle tai sen yläpuolelle.
-        // Seuraava alitus voi lähettää uuden ilmoituksen.
         await prefs.setBool(
           _alleIlmoitusValmisAvain,
           true,
@@ -222,11 +258,99 @@ class HintahalytysPalvelu {
           );
         }
       } else if (!ilmoitusValmis) {
-        // Hinta palasi rajan tasolle tai sen alapuolelle.
-        // Seuraava ylitys voi lähettää uuden ilmoituksen.
         await prefs.setBool(
           _yliIlmoitusValmisAvain,
           true,
+        );
+      }
+    }
+  }
+
+  /// Tarkistaa huomisen julkaistut hinnat.
+  ///
+  /// Halpahälytys ilmoittaa, jos huomisen halvin hinta alittaa
+  /// käyttäjän asettaman halvan hinnan rajan.
+  ///
+  /// Kallishälytys ilmoittaa, jos huomisen kallein hinta ylittää
+  /// käyttäjän asettaman kalliin hinnan rajan.
+  ///
+  /// Kummastakin ilmoitetaan vain kerran kyseisenä päivänä.
+  Future<void> tarkistaHuomisenHinnat(
+    PorssisahkoPaiva? huominen, {
+    bool pyydaIlmoituslupaa = true,
+  }) async {
+    if (!_alustettu) {
+      await alusta(
+        pyydaIlmoituslupaa: pyydaIlmoituslupaa,
+      );
+    }
+
+    if (huominen == null || huominen.hinnat.isEmpty) {
+      return;
+    }
+
+    final asetukset = await haeAsetukset();
+
+    if (!asetukset.huominenHalpaKaytossa &&
+        !asetukset.huominenKallisKaytossa) {
+      return;
+    }
+
+    final prefs = await SharedPreferences.getInstance();
+    final paivamaara = huominen.paivamaara;
+
+    // HUOMISEN HALVIN HINTA.
+    if (asetukset.huominenHalpaKaytossa) {
+      final ilmoitettuPaiva =
+          prefs.getString(_huominenHalpaIlmoitettuAvain);
+
+      final halvin = huominen.halvin;
+
+      if (halvin != null &&
+          halvin.hintaSntKwh < asetukset.alleRaja &&
+          ilmoitettuPaiva != paivamaara) {
+        await _naytaIlmoitus(
+          id: 1003,
+          otsikko: 'Huomenna sähkö on edullista!',
+          viesti:
+              'Huomisen halvin hinta on '
+              '${_muotoileHinta(halvin.hintaSntKwh)} c/kWh '
+              'klo ${_muotoileAika(halvin.alkaa)}. '
+              'Halvan hinnan rajasi on '
+              '${_muotoileHinta(asetukset.alleRaja)} c/kWh.',
+        );
+
+        await prefs.setString(
+          _huominenHalpaIlmoitettuAvain,
+          paivamaara,
+        );
+      }
+    }
+
+    // HUOMISEN KALLEIN HINTA.
+    if (asetukset.huominenKallisKaytossa) {
+      final ilmoitettuPaiva =
+          prefs.getString(_huominenKallisIlmoitettuAvain);
+
+      final kallein = huominen.kallein;
+
+      if (kallein != null &&
+          kallein.hintaSntKwh > asetukset.yliRaja &&
+          ilmoitettuPaiva != paivamaara) {
+        await _naytaIlmoitus(
+          id: 1004,
+          otsikko: 'Huomenna sähkö on kallista!',
+          viesti:
+              'Huomisen kallein hinta on '
+              '${_muotoileHinta(kallein.hintaSntKwh)} c/kWh '
+              'klo ${_muotoileAika(kallein.alkaa)}. '
+              'Kalliin hinnan rajasi on '
+              '${_muotoileHinta(asetukset.yliRaja)} c/kWh.',
+        );
+
+        await prefs.setString(
+          _huominenKallisIlmoitettuAvain,
+          paivamaara,
         );
       }
     }
@@ -261,5 +385,12 @@ class HintahalytysPalvelu {
 
   String _muotoileHinta(double arvo) {
     return arvo.toStringAsFixed(2).replaceAll('.', ',');
+  }
+
+  String _muotoileAika(DateTime aika) {
+    final paikallinen = aika.toLocal();
+
+    return '${paikallinen.hour.toString().padLeft(2, '0')}:'
+        '${paikallinen.minute.toString().padLeft(2, '0')}';
   }
 }
