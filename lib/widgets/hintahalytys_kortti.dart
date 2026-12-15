@@ -21,22 +21,22 @@ class HintahalytysKortti extends StatelessWidget {
     final tilat = <String>[];
 
     if (asetukset.alleKaytossa) {
-      tilat.add(
-        'Halpa alle ${_muotoileHinta(asetukset.alleRaja)} c/kWh',
-      );
-    } else {
-      tilat.add('Halpahälytys pois');
+      tilat.add('Halpa alle ${_muotoileHinta(asetukset.alleRaja)}');
     }
 
     if (asetukset.yliKaytossa) {
-      tilat.add(
-        'Kallis yli ${_muotoileHinta(asetukset.yliRaja)} c/kWh',
-      );
-    } else {
-      tilat.add('Kallishälytys pois');
+      tilat.add('Kallis yli ${_muotoileHinta(asetukset.yliRaja)}');
     }
 
-    return tilat.join(' • ');
+    if (asetukset.huominenHalpaKaytossa) {
+      tilat.add('Huomisen halpa');
+    }
+
+    if (asetukset.huominenKallisKaytossa) {
+      tilat.add('Huomisen kallis');
+    }
+
+    return tilat.isEmpty ? 'Ei hälytyksiä käytössä' : tilat.join(' • ');
   }
 
   @override
@@ -100,7 +100,7 @@ class HintahalytysKortti extends StatelessWidget {
                 style: TextStyle(fontWeight: FontWeight.w600),
               ),
               subtitle: const Text(
-                'Ilmoitus, kun hinta alittaa rajan.',
+                'Ilmoitus, kun tämänhetkinen hinta alittaa rajan.',
               ),
               secondary: const Icon(
                 Icons.trending_down,
@@ -109,9 +109,7 @@ class HintahalytysKortti extends StatelessWidget {
               value: asetukset.alleKaytossa,
               onChanged: (arvo) {
                 onMuuta(
-                  asetukset.copyWith(
-                    alleKaytossa: arvo,
-                  ),
+                  asetukset.copyWith(alleKaytossa: arvo),
                 );
               },
             ),
@@ -141,9 +139,7 @@ class HintahalytysKortti extends StatelessWidget {
                       label: _muotoileHinta(asetukset.alleRaja),
                       onChanged: (arvo) {
                         onMuuta(
-                          asetukset.copyWith(
-                            alleRaja: arvo,
-                          ),
+                          asetukset.copyWith(alleRaja: arvo),
                         );
                       },
                     ),
@@ -160,7 +156,7 @@ class HintahalytysKortti extends StatelessWidget {
                 style: TextStyle(fontWeight: FontWeight.w600),
               ),
               subtitle: const Text(
-                'Ilmoitus, kun hinta ylittää rajan.',
+                'Ilmoitus, kun tämänhetkinen hinta ylittää rajan.',
               ),
               secondary: const Icon(
                 Icons.trending_up,
@@ -169,9 +165,7 @@ class HintahalytysKortti extends StatelessWidget {
               value: asetukset.yliKaytossa,
               onChanged: (arvo) {
                 onMuuta(
-                  asetukset.copyWith(
-                    yliKaytossa: arvo,
-                  ),
+                  asetukset.copyWith(yliKaytossa: arvo),
                 );
               },
             ),
@@ -201,15 +195,86 @@ class HintahalytysKortti extends StatelessWidget {
                       label: _muotoileHinta(asetukset.yliRaja),
                       onChanged: (arvo) {
                         onMuuta(
-                          asetukset.copyWith(
-                            yliRaja: arvo,
-                          ),
+                          asetukset.copyWith(yliRaja: arvo),
                         );
                       },
                     ),
                   ],
                 ),
               ),
+
+            const Divider(height: 24),
+
+            const Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                'HUOMISEN HINTAHÄLYTYKSET',
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 0.4,
+                ),
+              ),
+            ),
+
+            const SizedBox(height: 6),
+
+            const Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                'Saat ilmoituksen, kun huomisen hinnat julkaistaan '
+                'ja valitsemasi hintaraja täyttyy.',
+              ),
+            ),
+
+            const SizedBox(height: 8),
+
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text(
+                'Huomenna sähkö on halpaa',
+                style: TextStyle(fontWeight: FontWeight.w600),
+              ),
+              subtitle: Text(
+                'Ilmoitus, jos huomisen halvin hinta alittaa '
+                '${_muotoileHinta(asetukset.alleRaja)} c/kWh.',
+              ),
+              secondary: const Icon(
+                Icons.wb_sunny_outlined,
+                color: Colors.green,
+              ),
+              value: asetukset.huominenHalpaKaytossa,
+              onChanged: (arvo) {
+                onMuuta(
+                  asetukset.copyWith(
+                    huominenHalpaKaytossa: arvo,
+                  ),
+                );
+              },
+            ),
+
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text(
+                'Huomenna sähkö on kallista',
+                style: TextStyle(fontWeight: FontWeight.w600),
+              ),
+              subtitle: Text(
+                'Ilmoitus, jos huomisen kallein hinta ylittää '
+                '${_muotoileHinta(asetukset.yliRaja)} c/kWh.',
+              ),
+              secondary: const Icon(
+                Icons.warning_amber_outlined,
+                color: Colors.red,
+              ),
+              value: asetukset.huominenKallisKaytossa,
+              onChanged: (arvo) {
+                onMuuta(
+                  asetukset.copyWith(
+                    huominenKallisKaytossa: arvo,
+                  ),
+                );
+              },
+            ),
 
             const SizedBox(height: 8),
 
