@@ -1,10 +1,10 @@
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 
 import '../services/porssisahko_palvelu.dart';
 import '../services/hintahalytys_palvelu.dart';
+import '../services/kokonaishinta_asetukset_palvelu.dart';
 
 class NykyinenSahkonhintaKortti extends StatefulWidget {
   final PorssisahkoPaiva? paiva;
@@ -26,8 +26,14 @@ class _NykyinenSahkonhintaKorttiState
   final HintahalytysPalvelu _hintahalytysPalvelu =
       HintahalytysPalvelu();
 
+  final KokonaishintaAsetuksetPalvelu _kokonaishintaPalvelu =
+      KokonaishintaAsetuksetPalvelu();
+
   HintahalytysAsetukset _asetukset =
       const HintahalytysAsetukset();
+
+  KokonaishintaAsetukset _kokonaishintaAsetukset =
+      const KokonaishintaAsetukset();
 
   @override
   void initState() {
@@ -49,19 +55,24 @@ class _NykyinenSahkonhintaKorttiState
 
   Future<void> _lataaAsetukset() async {
     try {
-      final asetukset =
-          await _hintahalytysPalvelu.haeAsetukset();
+      final tulokset = await Future.wait([
+        _hintahalytysPalvelu.haeAsetukset(),
+        _kokonaishintaPalvelu.haeAsetukset(),
+      ]);
 
       if (!mounted) return;
 
-      if (asetukset.alleRaja != _asetukset.alleRaja ||
-          asetukset.yliRaja != _asetukset.yliRaja) {
-        setState(() {
-          _asetukset = asetukset;
-        });
-      }
+      final hintahalytys =
+          tulokset[0] as HintahalytysAsetukset;
+      final kokonaishinta =
+          tulokset[1] as KokonaishintaAsetukset;
+
+      setState(() {
+        _asetukset = hintahalytys;
+        _kokonaishintaAsetukset = kokonaishinta;
+      });
     } catch (e) {
-      debugPrint('Hintarajojen lataaminen epäonnistui: $e');
+      debugPrint('Hintaasetusten lataaminen epäonnistui: $e');
     }
   }
 
@@ -90,6 +101,10 @@ class _NykyinenSahkonhintaKorttiState
     }
 
     return null;
+  }
+
+  double _kokonaishinta(double porssihinta) {
+    return _kokonaishintaAsetukset.lisaaHintaan(porssihinta);
   }
 
   String _muotoileHinta(double hinta) {
@@ -175,6 +190,9 @@ class _NykyinenSahkonhintaKorttiState
     final alku = hinta.alkaa.toLocal();
     final loppu = hinta.paattyy.toLocal();
 
+    final kokonaishinta = _kokonaishinta(hinta.hintaSntKwh);
+    final lisat = _kokonaishintaAsetukset.lisatYhteensaSntKwh;
+
     return Card(
       clipBehavior: Clip.antiAlias,
       child: Container(
@@ -229,34 +247,42 @@ class _NykyinenSahkonhintaKorttiState
               ],
             ),
             const SizedBox(height: 12),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(
-                  _muotoileHinta(hinta.hintaSntKwh),
-                  style: TextStyle(
-                    color: vari,
-                    fontSize: 36,
-                    fontWeight: FontWeight.bold,
-                    height: 1.0,
-                  ),
-                ),
-                const Padding(
-                  padding: EdgeInsets.only(
-                    left: 7,
-                    bottom: 4,
-                  ),
-                  child: Text(
-                    'c/kWh',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ],
+
+            Text(
+              _muotoileHinta(kokonaishinta),
+              style: TextStyle(
+                color: vari,
+                fontSize: 36,
+                fontWeight: FontWeight.bold,
+                height: 1.0,
+              ),
             ),
+
+            const SizedBox(height: 4),
+
+            const Text(
+              'c/kWh • kokonaishinta',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+
+            if (lisat > 0) ...[
+              const SizedBox(height: 8),
+              Text(
+                'Pörssisähkö ${_muotoileHinta(hinta.hintaSntKwh)} '
+                '+ lisät ${_muotoileHinta(lisat)} c/kWh',
+                style: TextStyle(
+                  fontSize: 11,
+                  color: teema.colorScheme.onSurface
+                      .withValues(alpha: 0.70),
+                ),
+              ),
+            ],
+
             const SizedBox(height: 9),
+
             Row(
               children: [
                 Icon(
@@ -289,10 +315,13 @@ class _NykyinenSahkonhintaKorttiState
                 ),
               ],
             ),
+
             const SizedBox(height: 8),
+
             Text(
-              'Pörssisähkön hinta sisältää ALV:n. '
-              'Siirto ja sähkösopimuksen marginaali eivät sisälly hintaan.',
+              'Pörssisähkön hinta sisältää ALV 25,5 %. '
+              'Siirto ja marginaali lisätään vain, jos ne '
+              'on otettu käyttöön asetuksissa.',
               style: TextStyle(
                 fontSize: 10,
                 color: teema.colorScheme.onSurface
