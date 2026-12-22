@@ -4,8 +4,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../services/porssisahko_palvelu.dart';
+import '../services/hintahalytys_palvelu.dart';
 
-/// Näyttää parhaillaan voimassa olevan 15 minuutin sähkön hinnan.
 class NykyinenSahkonhintaKortti extends StatefulWidget {
   final PorssisahkoPaiva? paiva;
 
@@ -23,21 +23,46 @@ class _NykyinenSahkonhintaKorttiState
     extends State<NykyinenSahkonhintaKortti> {
   Timer? _paivitysAjastin;
 
-  static const double _halpaRaja = 5.0;
-  static const double _kallisRaja = 15.0;
+  final HintahalytysPalvelu _hintahalytysPalvelu =
+      HintahalytysPalvelu();
+
+  HintahalytysAsetukset _asetukset =
+      const HintahalytysAsetukset();
 
   @override
   void initState() {
     super.initState();
 
+    _lataaAsetukset();
+
     _paivitysAjastin = Timer.periodic(
       const Duration(seconds: 15),
       (_) {
-        if (mounted) {
-          setState(() {});
-        }
+        if (!mounted) return;
+
+        _lataaAsetukset();
+
+        setState(() {});
       },
     );
+  }
+
+  Future<void> _lataaAsetukset() async {
+    try {
+      final asetukset =
+          await _hintahalytysPalvelu.haeAsetukset();
+
+      if (!mounted) return;
+
+      if (asetukset.alleRaja != _asetukset.alleRaja ||
+          asetukset.yliRaja != _asetukset.yliRaja) {
+        setState(() {
+          _asetukset = asetukset;
+        });
+      }
+    } catch (e) {
+      debugPrint('Hintarajojen lataaminen epäonnistui: $e');
+    }
   }
 
   @override
@@ -79,11 +104,11 @@ class _NykyinenSahkonhintaKorttiState
   }
 
   Color _hinnanVari(double hinta) {
-    if (hinta < _halpaRaja) {
+    if (hinta < _asetukset.alleRaja) {
       return Colors.green;
     }
 
-    if (hinta > _kallisRaja) {
+    if (hinta > _asetukset.yliRaja) {
       return Colors.redAccent;
     }
 
@@ -91,11 +116,11 @@ class _NykyinenSahkonhintaKorttiState
   }
 
   String _hinnanTila(double hinta) {
-    if (hinta < _halpaRaja) {
+    if (hinta < _asetukset.alleRaja) {
       return 'Edullinen sähkö';
     }
 
-    if (hinta > _kallisRaja) {
+    if (hinta > _asetukset.yliRaja) {
       return 'Kallis sähkö';
     }
 
