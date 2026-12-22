@@ -116,9 +116,11 @@ class LaiteLista extends StatelessWidget {
                       ),
                     ),
                     subtitle: Text(
-                      '${laite.tunnitPaivassa.toStringAsFixed(1)} h/pv '
-                      '• ${laite.hintaSntPerKwh.toStringAsFixed(2)} c/kWh '
-                      '• ${kulutus.toStringAsFixed(2)} kWh',
+                      '${laite.tunnitPaivassa.toStringAsFixed(1)} '
+                      'h/käyttöpäivä'
+                      ' • ${laite.kayttopaiviaViikossa} pv/vko'
+                      ' • ${laite.hintaSntPerKwh.toStringAsFixed(2)} c/kWh'
+                      ' • ${kulutus.toStringAsFixed(2)} kWh',
                     ),
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -209,8 +211,8 @@ class LaiteLista extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            'Laskelma perustuu jokaisen laitteen omaan '
-            'sähkön hintaan ja päivittäiseen käyttöaikaan.',
+            'Päiväkohtainen keskiarvo huomioi myös sen, '
+            'kuinka monena päivänä viikossa laitetta käytetään.',
             style: Theme.of(context).textTheme.bodySmall,
           ),
         ],
