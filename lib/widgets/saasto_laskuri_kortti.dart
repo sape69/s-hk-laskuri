@@ -2,9 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../services/porssisahko_palvelu.dart';
 import '../services/saasto_laskenta_palvelu.dart';
+import '../services/kokonaishinta_asetukset_palvelu.dart';
 
 /// Avattava säästölaskuri.
-class SaastoLaskuriKortti extends StatelessWidget {
+class SaastoLaskuriKortti extends StatefulWidget {
   final List<PorssisahkoHinta> hinnat;
   final double tehoW;
   final double tunnit;
@@ -15,6 +16,34 @@ class SaastoLaskuriKortti extends StatelessWidget {
     required this.tehoW,
     required this.tunnit,
   });
+
+  @override
+  State<SaastoLaskuriKortti> createState() =>
+      _SaastoLaskuriKorttiState();
+}
+
+class _SaastoLaskuriKorttiState extends State<SaastoLaskuriKortti> {
+  final KokonaishintaAsetuksetPalvelu _asetuksetPalvelu =
+      KokonaishintaAsetuksetPalvelu();
+
+  KokonaishintaAsetukset _asetukset =
+      const KokonaishintaAsetukset();
+
+  @override
+  void initState() {
+    super.initState();
+    _haeAsetukset();
+  }
+
+  Future<void> _haeAsetukset() async {
+    final asetukset = await _asetuksetPalvelu.haeAsetukset();
+
+    if (!mounted) return;
+
+    setState(() {
+      _asetukset = asetukset;
+    });
+  }
 
   String _euroa(double arvo) {
     return '${arvo.toStringAsFixed(2).replaceAll('.', ',')} €';
@@ -42,10 +71,13 @@ class SaastoLaskuriKortti extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final lisatSntKwh = _asetukset.lisatYhteensaSntKwh;
+
     final tulos = SaastoLaskentaPalvelu.laske(
-      hinnat: hinnat,
-      tehoW: tehoW,
-      tunnit: tunnit,
+      hinnat: widget.hinnat,
+      tehoW: widget.tehoW,
+      tunnit: widget.tunnit,
+      lisatSntKwh: lisatSntKwh,
     );
 
     final vari = Theme.of(context).colorScheme.primary;
@@ -62,12 +94,7 @@ class SaastoLaskuriKortti extends StatelessWidget {
             horizontal: 16,
             vertical: 8,
           ),
-          childrenPadding: const EdgeInsets.fromLTRB(
-            16,
-            0,
-            16,
-            16,
-          ),
+          childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
           leading: Icon(
             Icons.savings_outlined,
             color: vari,
@@ -88,7 +115,7 @@ class SaastoLaskuriKortti extends StatelessWidget {
             const Divider(height: 1),
             const SizedBox(height: 12),
 
-            if (hinnat.isEmpty)
+            if (widget.hinnat.isEmpty)
               const _SaastoTyhjaTila(
                 viesti:
                     'Säästölaskenta odottaa saatavilla olevia '
@@ -127,9 +154,7 @@ class SaastoLaskuriKortti extends StatelessWidget {
 
               _KustannusRivi(
                 otsikko: 'Kustannus keskihinnalla',
-                arvo: _euroa(
-                  tulos.keskimaarainenKustannusEuroa,
-                ),
+                arvo: _euroa(tulos.keskimaarainenKustannusEuroa),
               ),
 
               _KustannusRivi(
@@ -200,10 +225,7 @@ class SaastoLaskuriKortti extends StatelessWidget {
                   children: [
                     const Row(
                       children: [
-                        Icon(
-                          Icons.access_time,
-                          size: 20,
-                        ),
+                        Icon(Icons.access_time, size: 20),
                         SizedBox(width: 8),
                         Text(
                           'Halvin käyttöajankohta',
@@ -237,10 +259,14 @@ class SaastoLaskuriKortti extends StatelessWidget {
               const SizedBox(height: 12),
 
               Text(
-                'Arvio perustuu laitteen tasaiseen tehonkulutukseen '
-                'ja saatavilla oleviin pörssisähkön hintoihin. '
-                'Laskelma ei sisällä sähkönsiirtoa tai muita '
-                'kiinteitä maksuja.',
+                lisatSntKwh > 0
+                    ? 'Laskelma sisältää pörssisähkön hinnan lisäksi '
+                        'käytössä olevat sähkönsiirron ja marginaalin '
+                        'lisähinnat. Pörssisähkön hinta sisältää ALV:n.'
+                    : 'Arvio perustuu laitteen tasaiseen tehonkulutukseen '
+                        'ja saatavilla oleviin pörssisähkön hintoihin. '
+                        'Voit lisätä sähkönsiirron ja marginaalin '
+                        'asetuksista. Pörssisähkön hinta sisältää ALV:n.',
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ],
@@ -344,10 +370,7 @@ class _SaastoTyhjaTila extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 18),
       child: Column(
         children: [
-          const Icon(
-            Icons.info_outline,
-            size: 34,
-          ),
+          const Icon(Icons.info_outline, size: 34),
           const SizedBox(height: 8),
           Text(
             viesti,
