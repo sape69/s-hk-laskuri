@@ -1,3 +1,4 @@
+
 enum Aikavali { paiva, kuukausi, vuosi }
 
 class LaitePreset {
@@ -12,8 +13,14 @@ class TallennettuLaite {
   final String id;
   final String nimi;
   final double tehoW;
+
+  /// Käyttötunnit yhtenä käyttöpäivänä.
   final double tunnitPaivassa;
+
   final double hintaSntPerKwh;
+
+  /// Kuinka monena päivänä viikossa laitetta käytetään (1–7).
+  final int kayttopaiviaViikossa;
 
   const TallennettuLaite({
     required this.id,
@@ -21,6 +28,7 @@ class TallennettuLaite {
     required this.tehoW,
     required this.tunnitPaivassa,
     required this.hintaSntPerKwh,
+    this.kayttopaiviaViikossa = 7,
   });
 
   TallennettuLaite copyWith({
@@ -29,6 +37,7 @@ class TallennettuLaite {
     double? tehoW,
     double? tunnitPaivassa,
     double? hintaSntPerKwh,
+    int? kayttopaiviaViikossa,
   }) {
     return TallennettuLaite(
       id: id ?? this.id,
@@ -36,10 +45,21 @@ class TallennettuLaite {
       tehoW: tehoW ?? this.tehoW,
       tunnitPaivassa: tunnitPaivassa ?? this.tunnitPaivassa,
       hintaSntPerKwh: hintaSntPerKwh ?? this.hintaSntPerKwh,
+      kayttopaiviaViikossa:
+          kayttopaiviaViikossa ?? this.kayttopaiviaViikossa,
     );
   }
 
-  double kulutusKwh(int kerroin) => (tehoW / 1000.0) * tunnitPaivassa * kerroin;
+  /// Keskimääräinen kulutus valitulla aikavälillä.
+  /// Käyttöpäivät huomioidaan viikon keskiarvon perusteella.
+  double kulutusKwh(int kerroin) {
+    final paivakerroin = kayttopaiviaViikossa.clamp(1, 7) / 7.0;
+
+    return (tehoW / 1000.0) *
+        tunnitPaivassa *
+        kerroin *
+        paivakerroin;
+  }
 
   double kustannusEuroa(int kerroin) =>
       kulutusKwh(kerroin) * (hintaSntPerKwh / 100.0);
@@ -50,6 +70,7 @@ class TallennettuLaite {
         'tehoW': tehoW,
         'tunnitPaivassa': tunnitPaivassa,
         'hintaSntPerKwh': hintaSntPerKwh,
+        'kayttopaiviaViikossa': kayttopaiviaViikossa,
       };
 
   factory TallennettuLaite.fromJson(Map<String, dynamic> json) =>
@@ -59,5 +80,8 @@ class TallennettuLaite {
         tehoW: (json['tehoW'] as num).toDouble(),
         tunnitPaivassa: (json['tunnitPaivassa'] as num).toDouble(),
         hintaSntPerKwh: (json['hintaSntPerKwh'] as num).toDouble(),
+        // Vanhoille laitteille oletetaan käyttö joka päivä.
+        kayttopaiviaViikossa:
+            (json['kayttopaiviaViikossa'] as num?)?.toInt() ?? 7,
       );
 }
