@@ -1,4 +1,3 @@
-
 import '../services/porssisahko_palvelu.dart';
 
 /// Säästölaskennan tulokset.
@@ -34,12 +33,15 @@ class SaastoLaskentaPalvelu {
     required List<PorssisahkoHinta> hinnat,
     required double tehoW,
     required double tunnit,
+    double lisatSntKwh = 0.0,
   }) {
     if (hinnat.isEmpty ||
         tehoW <= 0 ||
         tunnit <= 0 ||
         !tehoW.isFinite ||
-        !tunnit.isFinite) {
+        !tunnit.isFinite ||
+        !lisatSntKwh.isFinite ||
+        lisatSntKwh < 0) {
       return null;
     }
 
@@ -61,7 +63,7 @@ class SaastoLaskentaPalvelu {
           return _Hintajakso(
             alkaa: alku,
             paattyy: hinta.paattyy,
-            hinta: hinta.hintaSntKwh,
+            hinta: hinta.hintaSntKwh + lisatSntKwh,
           );
         })
         .where((hinta) => hinta.paattyy.isAfter(hinta.alkaa))
@@ -71,7 +73,6 @@ class SaastoLaskentaPalvelu {
     if (jarjestetyt.isEmpty) return null;
 
     // Yhdistetään mahdolliset päällekkäiset hintajaksot.
-    // Samalle ajalle valitaan ensimmäisenä saatu hintatieto.
     final jaksot = <_Hintajakso>[];
 
     for (final jakso in jarjestetyt) {
@@ -97,8 +98,7 @@ class SaastoLaskentaPalvelu {
       }
     }
 
-    // Lasketaan keskihinta vain niiltä tulevilta minuuteilta,
-    // joista hintatietoja on oikeasti saatavilla.
+    // Lasketaan aikapainotettu keskihinta.
     double painotettuHintasumma = 0;
     double kokonaisMinuutit = 0;
 
@@ -128,8 +128,6 @@ class SaastoLaskentaPalvelu {
     DateTime? parasPaattyy;
 
     // Etsitään halvin yhtenäinen käyttöjakso.
-    // Käyttöjakson ei tarvitse ulottua 24 tunnin päähän,
-    // vaan saatavilla oleva hintatieto riittää.
     for (int alkuindeksi = 0;
         alkuindeksi < jaksot.length;
         alkuindeksi++) {
@@ -147,7 +145,6 @@ class SaastoLaskentaPalvelu {
           i++) {
         final jakso = jaksot[i];
 
-        // Käyttöajan pitää olla katkeamaton.
         if (!jakso.alkaa.isAtSameMomentAs(odotettuAlkuaika)) {
           break;
         }
@@ -179,8 +176,6 @@ class SaastoLaskentaPalvelu {
         odotettuAlkuaika = jakso.paattyy;
       }
 
-      // Jos hintatietoja ei ole koko käyttöajalle,
-      // tätä aloitusaikaa ei hyväksytä.
       if (jaljella > 0 ||
           kayttoPaattyy == null ||
           kertyneetMinuutit < tarvittavatMinuutit) {
