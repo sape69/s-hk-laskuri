@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../services/porssisahko_palvelu.dart';
 import '../services/saasto_laskenta_palvelu.dart';
+import '../services/kokonaishinta_asetukset_palvelu.dart';
 
 /// Erillinen säästölaskurin sivu.
 class SaastoLaskuriSivu extends StatefulWidget {
@@ -13,8 +14,13 @@ class SaastoLaskuriSivu extends StatefulWidget {
 
 class _SaastoLaskuriSivuState extends State<SaastoLaskuriSivu> {
   final PorssisahkoPalvelu _palvelu = PorssisahkoPalvelu();
+  final KokonaishintaAsetuksetPalvelu _asetuksetPalvelu =
+      KokonaishintaAsetuksetPalvelu();
 
   List<PorssisahkoHinta> _hinnat = [];
+
+  KokonaishintaAsetukset _asetukset =
+      const KokonaishintaAsetukset();
 
   bool _ladataan = false;
   String? _virhe;
@@ -25,6 +31,7 @@ class _SaastoLaskuriSivuState extends State<SaastoLaskuriSivu> {
   @override
   void initState() {
     super.initState();
+    _haeAsetukset();
     _haeHinnat();
   }
 
@@ -32,6 +39,16 @@ class _SaastoLaskuriSivuState extends State<SaastoLaskuriSivu> {
   void dispose() {
     _palvelu.dispose();
     super.dispose();
+  }
+
+  Future<void> _haeAsetukset() async {
+    final asetukset = await _asetuksetPalvelu.haeAsetukset();
+
+    if (!mounted) return;
+
+    setState(() {
+      _asetukset = asetukset;
+    });
   }
 
   Future<void> _haeHinnat({
@@ -97,10 +114,13 @@ class _SaastoLaskuriSivuState extends State<SaastoLaskuriSivu> {
 
   @override
   Widget build(BuildContext context) {
+    final lisatSntKwh = _asetukset.lisatYhteensaSntKwh;
+
     final tulos = SaastoLaskentaPalvelu.laske(
       hinnat: _hinnat,
       tehoW: _tehoW,
       tunnit: _tunnit,
+      lisatSntKwh: lisatSntKwh,
     );
 
     return Scaffold(
@@ -118,18 +138,17 @@ class _SaastoLaskuriSivuState extends State<SaastoLaskuriSivu> {
         ],
       ),
       body: RefreshIndicator(
-        onRefresh: () => _haeHinnat(ohitaValimuisti: true),
+        onRefresh: () async {
+          await _haeAsetukset();
+          await _haeHinnat(ohitaValimuisti: true);
+        },
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
             _esittely(context),
-
             const SizedBox(height: 16),
-
             _laiteasetukset(context),
-
             const SizedBox(height: 16),
-
             if (_ladataan && _hinnat.isEmpty)
               const Card(
                 child: Padding(
@@ -149,9 +168,7 @@ class _SaastoLaskuriSivuState extends State<SaastoLaskuriSivu> {
               _tyhjaTulos(context)
             else
               _tulosKortti(context, tulos),
-
             const SizedBox(height: 16),
-
             _lisatieto(context),
           ],
         ),
@@ -211,9 +228,7 @@ class _SaastoLaskuriSivuState extends State<SaastoLaskuriSivu> {
                 letterSpacing: 0.5,
               ),
             ),
-
             const SizedBox(height: 18),
-
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -224,7 +239,6 @@ class _SaastoLaskuriSivuState extends State<SaastoLaskuriSivu> {
                 ),
               ],
             ),
-
             Slider(
               value: _tehoW,
               min: 100,
@@ -237,9 +251,7 @@ class _SaastoLaskuriSivuState extends State<SaastoLaskuriSivu> {
                 });
               },
             ),
-
             const SizedBox(height: 12),
-
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -250,7 +262,6 @@ class _SaastoLaskuriSivuState extends State<SaastoLaskuriSivu> {
                 ),
               ],
             ),
-
             Slider(
               value: _tunnit,
               min: 0.25,
@@ -264,9 +275,7 @@ class _SaastoLaskuriSivuState extends State<SaastoLaskuriSivu> {
                 });
               },
             ),
-
             const SizedBox(height: 8),
-
             Wrap(
               spacing: 8,
               runSpacing: 8,
@@ -318,9 +327,7 @@ class _SaastoLaskuriSivuState extends State<SaastoLaskuriSivu> {
                 letterSpacing: 0.5,
               ),
             ),
-
             const SizedBox(height: 14),
-
             Row(
               children: [
                 Expanded(
@@ -342,22 +349,17 @@ class _SaastoLaskuriSivuState extends State<SaastoLaskuriSivu> {
                 ),
               ],
             ),
-
             const SizedBox(height: 14),
-
             _kustannusrivi(
               'Kustannus keskihinnalla',
               _euroa(tulos.keskimaarainenKustannusEuroa),
             ),
-
             _kustannusrivi(
               'Kustannus halvimpana aikana',
               _euroa(tulos.halvinKustannusEuroa),
               korostettu: true,
             ),
-
             const SizedBox(height: 14),
-
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
@@ -396,9 +398,7 @@ class _SaastoLaskuriSivuState extends State<SaastoLaskuriSivu> {
                 ],
               ),
             ),
-
             const SizedBox(height: 16),
-
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
@@ -437,6 +437,13 @@ class _SaastoLaskuriSivuState extends State<SaastoLaskuriSivu> {
                   ),
                 ],
               ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'Laskelma käyttää pörssisähkön hinnan lisäksi '
+              'valittuja sähkönsiirron ja marginaalin lisähintoja. '
+              'Pörssisähkön hinta sisältää ALV:n.',
+              style: Theme.of(context).textTheme.bodySmall,
             ),
           ],
         ),
@@ -580,10 +587,12 @@ class _SaastoLaskuriSivuState extends State<SaastoLaskuriSivu> {
               child: Text(
                 'Laskelma perustuu saatavilla oleviin seuraavan '
                 '24 tunnin pörssisähkön hintoihin ja tasaiseen '
-                'tehonkulutukseen. Hinnat sisältävät arvonlisäveron. '
-                'Sähkönsiirto ja kiinteät maksut eivät sisälly '
-                'laskelmaan. Todellinen säästö riippuu laitteen '
-                'todellisesta kulutuksesta.',
+                'tehonkulutukseen. Pörssisähkön hinnat sisältävät '
+                'arvonlisäveron. Sähkönsiirto ja marginaali '
+                'huomioidaan, jos ne on otettu käyttöön asetuksissa. '
+                'Kiinteät maksut eivät sisälly laskelmaan. '
+                'Todellinen säästö riippuu laitteen todellisesta '
+                'kulutuksesta.',
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ),
