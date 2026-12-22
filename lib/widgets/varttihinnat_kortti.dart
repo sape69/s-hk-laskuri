@@ -1,4 +1,3 @@
-
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -6,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../services/hintahalytys_palvelu.dart';
 import '../services/porssisahko_palvelu.dart';
+import '../services/kokonaishinta_asetukset_palvelu.dart';
 
 class VarttihinnatKortti extends StatefulWidget {
   final PorssisahkoPaiva? eilen;
@@ -38,21 +38,30 @@ class _VarttihinnatKorttiState extends State<VarttihinnatKortti> {
   final HintahalytysPalvelu _hintahalytysPalvelu =
       HintahalytysPalvelu();
 
+  final KokonaishintaAsetuksetPalvelu _kokonaishintaPalvelu =
+      KokonaishintaAsetuksetPalvelu();
+
   HintahalytysAsetukset _hintahalytysAsetukset =
       const HintahalytysAsetukset();
+
+  KokonaishintaAsetukset _kokonaishintaAsetukset =
+      const KokonaishintaAsetukset();
+
+  double get _lisatSntKwh =>
+      _kokonaishintaAsetukset.lisatYhteensaSntKwh;
 
   @override
   void initState() {
     super.initState();
 
-    _lataaHintahalytysAsetukset();
+    _lataaAsetukset();
 
     _kellonPaivitys = Timer.periodic(
       const Duration(seconds: 15),
       (_) {
         if (!mounted) return;
 
-        _lataaHintahalytysAsetukset();
+        _lataaAsetukset();
 
         if (_valittuPaiva == 1) {
           setState(() {});
@@ -61,28 +70,42 @@ class _VarttihinnatKorttiState extends State<VarttihinnatKortti> {
     );
   }
 
-  Future<void> _lataaHintahalytysAsetukset() async {
+  Future<void> _lataaAsetukset() async {
     try {
-      final asetukset =
-          await _hintahalytysPalvelu.haeAsetukset();
+      final tulokset = await Future.wait([
+        _hintahalytysPalvelu.haeAsetukset(),
+        _kokonaishintaPalvelu.haeAsetukset(),
+      ]);
 
       if (!mounted) return;
 
+      final hintahalytys = tulokset[0] as HintahalytysAsetukset;
+      final kokonaishinta = tulokset[1] as KokonaishintaAsetukset;
+
       final muuttunut =
-          asetukset.alleRaja != _hintahalytysAsetukset.alleRaja ||
-          asetukset.yliRaja != _hintahalytysAsetukset.yliRaja ||
-          asetukset.alleKaytossa !=
+          hintahalytys.alleRaja != _hintahalytysAsetukset.alleRaja ||
+          hintahalytys.yliRaja != _hintahalytysAsetukset.yliRaja ||
+          hintahalytys.alleKaytossa !=
               _hintahalytysAsetukset.alleKaytossa ||
-          asetukset.yliKaytossa !=
-              _hintahalytysAsetukset.yliKaytossa;
+          hintahalytys.yliKaytossa !=
+              _hintahalytysAsetukset.yliKaytossa ||
+          kokonaishinta.siirtoKaytossa !=
+              _kokonaishintaAsetukset.siirtoKaytossa ||
+          kokonaishinta.siirtoSntKwh !=
+              _kokonaishintaAsetukset.siirtoSntKwh ||
+          kokonaishinta.marginaaliKaytossa !=
+              _kokonaishintaAsetukset.marginaaliKaytossa ||
+          kokonaishinta.marginaaliSntKwh !=
+              _kokonaishintaAsetukset.marginaaliSntKwh;
 
       if (muuttunut) {
         setState(() {
-          _hintahalytysAsetukset = asetukset;
+          _hintahalytysAsetukset = hintahalytys;
+          _kokonaishintaAsetukset = kokonaishinta;
         });
       }
     } catch (e) {
-      debugPrint('Hintahälytysrajojen lataaminen epäonnistui: $e');
+      debugPrint('Hintojen asetusten lataaminen epäonnistui: $e');
     }
   }
 
@@ -114,6 +137,10 @@ class _VarttihinnatKorttiState extends State<VarttihinnatKortti> {
     return tulos;
   }
 
+  double _kokonaishinta(double porssihinta) {
+    return _kokonaishintaAsetukset.lisaaHintaan(porssihinta);
+  }
+
   int? get _nykyinenVarttiIndeksi {
     if (_valittuPaiva != 1) return null;
 
@@ -140,7 +167,8 @@ class _VarttihinnatKorttiState extends State<VarttihinnatKortti> {
 
     return hinnat.fold<double>(
           0,
-          (summa, hinta) => summa + hinta.hintaSntKwh,
+          (summa, hinta) =>
+              summa + _kokonaishinta(hinta.hintaSntKwh),
         ) /
         hinnat.length;
   }
@@ -150,7 +178,7 @@ class _VarttihinnatKorttiState extends State<VarttihinnatKortti> {
     if (hinnat.isEmpty) return 0;
 
     return hinnat
-        .map((hinta) => hinta.hintaSntKwh)
+        .map((hinta) => _kokonaishinta(hinta.hintaSntKwh))
         .reduce(math.min);
   }
 
@@ -159,7 +187,7 @@ class _VarttihinnatKorttiState extends State<VarttihinnatKortti> {
     if (hinnat.isEmpty) return 0;
 
     return hinnat
-        .map((hinta) => hinta.hintaSntKwh)
+        .map((hinta) => _kokonaishinta(hinta.hintaSntKwh))
         .reduce(math.max);
   }
 
@@ -345,6 +373,7 @@ class _VarttihinnatKorttiState extends State<VarttihinnatKortti> {
     final alku = hinta.alkaa.toLocal();
     final loppu = hinta.paattyy.toLocal();
 
+    final kokonaisHinta = _kokonaishinta(hinta.hintaSntKwh);
     final vari = _hinnanVari(hinta.hintaSntKwh);
 
     final paivamaara =
@@ -403,7 +432,7 @@ class _VarttihinnatKorttiState extends State<VarttihinnatKortti> {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Text(
-                _muotoileHinta(hinta.hintaSntKwh),
+                _muotoileHinta(kokonaisHinta),
                 style: TextStyle(
                   color: vari,
                   fontSize: 16,
@@ -536,6 +565,7 @@ class _VarttihinnatKorttiState extends State<VarttihinnatKortti> {
                             child: CustomPaint(
                               painter: _VarttihintaPainter(
                                 hinnat: hinnat,
+                                lisatSntKwh: _lisatSntKwh,
                                 maksimi: maksimi,
                                 keski: _keskihinta,
                                 halpaRaja:
@@ -648,7 +678,7 @@ class _VarttihinnatKorttiState extends State<VarttihinnatKortti> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'Vartin hinnat, c/kWh',
+              'Vartin kokonaishinnat, c/kWh',
               style: Theme.of(context).textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.bold,
                   ),
@@ -702,6 +732,13 @@ class _VarttihinnatKorttiState extends State<VarttihinnatKortti> {
               ),
               const SizedBox(height: 14),
               _rakennaSelite(),
+              const SizedBox(height: 10),
+              Text(
+                'Hinnat sisältävät ALV:n. '
+                'Siirto ja marginaali lisätään, jos ne on '
+                'otettu käyttöön asetuksissa.',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
             ],
             if (widget.ladataan)
               const Padding(
@@ -717,6 +754,7 @@ class _VarttihinnatKorttiState extends State<VarttihinnatKortti> {
 
 class _VarttihintaPainter extends CustomPainter {
   final List<PorssisahkoHinta> hinnat;
+  final double lisatSntKwh;
   final double maksimi;
   final double keski;
   final double halpaRaja;
@@ -727,6 +765,7 @@ class _VarttihintaPainter extends CustomPainter {
 
   const _VarttihintaPainter({
     required this.hinnat,
+    required this.lisatSntKwh,
     required this.maksimi,
     required this.keski,
     required this.halpaRaja,
@@ -766,10 +805,12 @@ class _VarttihintaPainter extends CustomPainter {
     final palkinLeveys = math.max(1.0, askelLeveys * 0.72);
 
     for (int i = 0; i < hinnat.length; i++) {
-      final hinta = hinnat[i].hintaSntKwh;
+      final porssihinta = hinnat[i].hintaSntKwh;
+      final kokonaishinta = porssihinta + lisatSntKwh;
 
       final palkinKorkeus =
-          (hinta / maksimi * size.height).clamp(0.0, size.height);
+          (kokonaishinta / maksimi * size.height)
+              .clamp(0.0, size.height);
 
       final vasen = i * askelLeveys +
           (askelLeveys - palkinLeveys) / 2;
@@ -784,7 +825,7 @@ class _VarttihintaPainter extends CustomPainter {
           ? Colors.blue
           : meneillaan
               ? Colors.deepPurpleAccent
-              : _vari(hinta);
+              : _vari(porssihinta);
 
       final palkkiMaali = Paint()
         ..color = palkinVari
@@ -798,9 +839,6 @@ class _VarttihintaPainter extends CustomPainter {
         palkkiMaali,
       );
 
-      // Sormella valitun palkin pystyviiva säilyy.
-      // Meneillään oleva vartti korostetaan vain normaalikokoisella
-      // violetilla hintapalkilla ilman koko kaavion korkuista viivaa.
       if (valittu) {
         final korostusMaali = Paint()
           ..color = Colors.blue
@@ -839,6 +877,7 @@ class _VarttihintaPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _VarttihintaPainter oldDelegate) {
     return oldDelegate.hinnat != hinnat ||
+        oldDelegate.lisatSntKwh != lisatSntKwh ||
         oldDelegate.maksimi != maksimi ||
         oldDelegate.keski != keski ||
         oldDelegate.halpaRaja != halpaRaja ||
