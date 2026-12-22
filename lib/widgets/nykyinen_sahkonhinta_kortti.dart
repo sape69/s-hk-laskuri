@@ -23,12 +23,13 @@ class _NykyinenSahkonhintaKorttiState
     extends State<NykyinenSahkonhintaKortti> {
   Timer? _paivitysAjastin;
 
+  static const double _halpaRaja = 5.0;
+  static const double _kallisRaja = 15.0;
+
   @override
   void initState() {
     super.initState();
 
-    // Tarkistetaan kellonaika säännöllisesti.
-    // Hinta vaihtuu automaattisesti uuden vartin alkaessa.
     _paivitysAjastin = Timer.periodic(
       const Duration(seconds: 15),
       (_) {
@@ -66,20 +67,6 @@ class _NykyinenSahkonhintaKorttiState
     return null;
   }
 
-  double get _keskihinta {
-    final hinnat = widget.paiva?.hinnat;
-
-    if (hinnat == null || hinnat.isEmpty) {
-      return 0;
-    }
-
-    return hinnat.fold<double>(
-          0,
-          (summa, hinta) => summa + hinta.hintaSntKwh,
-        ) /
-        hinnat.length;
-  }
-
   String _muotoileHinta(double hinta) {
     return hinta.toStringAsFixed(2).replaceAll('.', ',');
   }
@@ -92,17 +79,27 @@ class _NykyinenSahkonhintaKorttiState
   }
 
   Color _hinnanVari(double hinta) {
-    final keski = _keskihinta;
-
-    if (hinta < keski * 0.9) {
+    if (hinta < _halpaRaja) {
       return Colors.green;
     }
 
-    if (hinta > keski * 1.1) {
+    if (hinta > _kallisRaja) {
       return Colors.redAccent;
     }
 
     return Colors.amber.shade700;
+  }
+
+  String _hinnanTila(double hinta) {
+    if (hinta < _halpaRaja) {
+      return 'Edullinen sähkö';
+    }
+
+    if (hinta > _kallisRaja) {
+      return 'Kallis sähkö';
+    }
+
+    return 'Rajoitusten välissä';
   }
 
   @override
@@ -148,14 +145,10 @@ class _NykyinenSahkonhintaKorttiState
     }
 
     final vari = _hinnanVari(hinta.hintaSntKwh);
+    final tila = _hinnanTila(hinta.hintaSntKwh);
+
     final alku = hinta.alkaa.toLocal();
     final loppu = hinta.paattyy.toLocal();
-
-    final tila = hinta.hintaSntKwh < _keskihinta * 0.9
-        ? 'Edullinen sähkö'
-        : hinta.hintaSntKwh > _keskihinta * 1.1
-            ? 'Kallis sähkö'
-            : 'Lähellä päivän keskihintaa';
 
     return Card(
       clipBehavior: Clip.antiAlias,
@@ -258,12 +251,15 @@ class _NykyinenSahkonhintaKorttiState
                   ),
                 ),
                 const Spacer(),
-                Text(
-                  tila,
-                  style: TextStyle(
-                    color: vari,
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
+                Flexible(
+                  child: Text(
+                    tila,
+                    textAlign: TextAlign.end,
+                    style: TextStyle(
+                      color: vari,
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
               ],
