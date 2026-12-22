@@ -7,6 +7,19 @@ double? _parseNumero(String syote) {
   return double.tryParse(siisti);
 }
 
+List<DropdownMenuItem<int>> _kayttopaivaVaihtoehdot() {
+  return List.generate(
+    7,
+    (index) {
+      final paivat = index + 1;
+      return DropdownMenuItem<int>(
+        value: paivat,
+        child: Text('$paivat ${paivat == 1 ? 'päivä' : 'päivää'} viikossa'),
+      );
+    },
+  );
+}
+
 Future<String?> naytaNimeaLaiteDialogi(
   BuildContext context, {
   required String oletusNimi,
@@ -68,6 +81,7 @@ Future<TallennettuLaite?> naytaUusiLaiteDialogi(
     text: oletusHinta.toStringAsFixed(2),
   );
 
+  int kayttopaivia = 7;
   String? virheTeksti;
 
   final tulos = await showDialog<TallennettuLaite>(
@@ -115,11 +129,28 @@ Future<TallennettuLaite?> naytaUusiLaiteDialogi(
                     keyboardType:
                         const TextInputType.numberWithOptions(decimal: true),
                     decoration: const InputDecoration(
-                      labelText: 'Käyttöaika (h / päivä)',
+                      labelText: 'Käyttöaika (h / käyttöpäivä)',
                       hintText: 'esim. 2,5',
                       prefixIcon: Icon(Icons.schedule),
                       border: OutlineInputBorder(),
                     ),
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<int>(
+                    initialValue: kayttopaivia,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Käyttöpäivät viikossa',
+                      prefixIcon: Icon(Icons.calendar_month),
+                      border: OutlineInputBorder(),
+                    ),
+                    items: _kayttopaivaVaihtoehdot(),
+                    onChanged: (arvo) {
+                      if (arvo == null) return;
+                      setDialogState(() {
+                        kayttopaivia = arvo;
+                      });
+                    },
                   ),
                   const SizedBox(height: 12),
                   TextField(
@@ -174,7 +205,7 @@ Future<TallennettuLaite?> naytaUusiLaiteDialogi(
                   if (tunnit == null || tunnit < 0 || tunnit > 24) {
                     setDialogState(() {
                       virheTeksti =
-                          'Syötä käyttöaika väliltä 0–24 h/päivä.';
+                          'Syötä käyttöaika väliltä 0–24 h/käyttöpäivä.';
                     });
                     return;
                   }
@@ -194,6 +225,7 @@ Future<TallennettuLaite?> naytaUusiLaiteDialogi(
                       tehoW: teho,
                       tunnitPaivassa: tunnit,
                       hintaSntPerKwh: hinta,
+                      kayttopaiviaViikossa: kayttopaivia,
                     ),
                   );
                 },
@@ -227,6 +259,7 @@ Future<TallennettuLaite?> naytaMuokkaaLaiteDialogi(
   final hintaController =
       TextEditingController(text: laite.hintaSntPerKwh.toStringAsFixed(2));
 
+  int kayttopaivia = laite.kayttopaiviaViikossa.clamp(1, 7);
   String? virheTeksti;
 
   final paivitetty = await showDialog<TallennettuLaite>(
@@ -263,9 +296,26 @@ Future<TallennettuLaite?> naytaMuokkaaLaiteDialogi(
                     keyboardType:
                         const TextInputType.numberWithOptions(decimal: true),
                     decoration: const InputDecoration(
-                      labelText: 'Käyttöaika (h / päivä)',
+                      labelText: 'Käyttöaika (h / käyttöpäivä)',
                       border: OutlineInputBorder(),
                     ),
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<int>(
+                    initialValue: kayttopaivia,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Käyttöpäivät viikossa',
+                      prefixIcon: Icon(Icons.calendar_month),
+                      border: OutlineInputBorder(),
+                    ),
+                    items: _kayttopaivaVaihtoehdot(),
+                    onChanged: (arvo) {
+                      if (arvo == null) return;
+                      setDialogState(() {
+                        kayttopaivia = arvo;
+                      });
+                    },
                   ),
                   const SizedBox(height: 12),
                   TextField(
@@ -311,15 +361,14 @@ Future<TallennettuLaite?> naytaMuokkaaLaiteDialogi(
                   if (tunnit == null || tunnit < 0 || tunnit > 24) {
                     setDialogState(() {
                       virheTeksti =
-                          'Syötä kelvollinen käyttöaika (0–24 h/pv).';
+                          'Syötä kelvollinen käyttöaika (0–24 h/käyttöpäivä).';
                     });
                     return;
                   }
 
                   if (hinta == null || hinta < 0 || hinta > 200) {
                     setDialogState(() {
-                      virheTeksti =
-                          'Syötä kelvollinen hinta (0–200 c/kWh).';
+                      virheTeksti = 'Syötä kelvollinen hinta (0–200 c/kWh).';
                     });
                     return;
                   }
@@ -332,6 +381,7 @@ Future<TallennettuLaite?> naytaMuokkaaLaiteDialogi(
                       tehoW: teho,
                       tunnitPaivassa: tunnit,
                       hintaSntPerKwh: hinta,
+                      kayttopaiviaViikossa: kayttopaivia,
                     ),
                   );
                 },
