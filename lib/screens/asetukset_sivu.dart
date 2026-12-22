@@ -1,6 +1,7 @@
-
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
+
+import 'kokonaishinta_asetukset_sivu.dart';
 
 class AsetuksetSivu extends StatelessWidget {
   const AsetuksetSivu({super.key});
@@ -121,6 +122,15 @@ class AsetuksetSivu extends StatelessWidget {
     );
   }
 
+  void _avaaKokonaishintaAsetukset(BuildContext context) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const KokonaishintaAsetuksetSivu(),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -164,6 +174,28 @@ class AsetuksetSivu extends StatelessWidget {
                 ],
               ),
             ),
+          ),
+
+          const SizedBox(height: 12),
+
+          _osio(
+            context,
+            otsikko: 'Sähkön kokonaishinta',
+            kuvake: Icons.price_change_outlined,
+            lapset: [
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.tune),
+                title: const Text('Siirto ja marginaali'),
+                subtitle: const Text(
+                  'Ota sähkönsiirto ja myyjän marginaali '
+                  'käyttöön tai pois käytöstä. Voit määrittää '
+                  'omat hinnat sentteinä kilowattitunnilta.',
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => _avaaKokonaishintaAsetukset(context),
+              ),
+            ],
           ),
 
           const SizedBox(height: 12),
@@ -256,7 +288,9 @@ class AsetuksetSivu extends StatelessWidget {
                 otsikko: 'Sähkön kustannus',
                 kuvaus:
                     'Kustannus muodostuu kulutuksesta ja '
-                    'käytetystä energian hinnasta.',
+                    'käytetystä energian hinnasta. '
+                    'Käytössä olevat siirto- ja marginaalilisät '
+                    'voidaan huomioida laskennassa.',
               ),
               _tietorivi(
                 kuvake: Icons.history,
@@ -277,20 +311,26 @@ class AsetuksetSivu extends StatelessWidget {
             kuvake: Icons.info_outline,
             lapset: [
               const Text(
-                'Sovelluksen laskelmat ovat arvioita. '
-                'Todellinen sähkölasku voi poiketa tuloksesta '
-                'esimerkiksi kulutuksen ajankohdan, sopimusehtojen '
-                'ja sähkönmyyjän hinnoittelun vuoksi.',
+                'Pörssisähkön hintatiedoissa käytetään '
+                'arvonlisäverollista hintaa (ALV 25,5 %). '
+                'Arvonlisäveroa ei lisätä laskennassa uudelleen.',
               ),
               const SizedBox(height: 10),
               const Text(
-                'Sähkönsiirto ja sähkövero eivät sisälly '
-                'sähkönmyyjien energiahintojen vertailuun.',
+                'Sähkönsiirron energiamaksun voit lisätä '
+                'kokonaishintaan asetuksista. Sähkövero ja '
+                'sähkönsiirron mahdollinen perusmaksu eivät '
+                'sisälly tähän kilowattituntihintaan.',
               ),
               const SizedBox(height: 10),
               const Text(
                 'Tarkista aina oman sähkösopimuksesi hinnat '
                 'ja ehdot sähköyhtiöltäsi.',
+              ),
+              const SizedBox(height: 10),
+              const Text(
+                'Syötä siirron ja marginaalin hinnat sellaisina '
+                'kuin ne on ilmoitettu sähkösopimuksessasi.',
               ),
             ],
           ),
