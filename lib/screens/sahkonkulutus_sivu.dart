@@ -1,10 +1,10 @@
-
 import 'package:flutter/material.dart';
 
 import '../models/tallennettu_laite.dart';
 import '../services/laskenta_palvelu.dart';
 import '../services/laite_varasto.dart';
 import '../services/porssisahko_palvelu.dart';
+import '../services/kokonaishinta_asetukset_palvelu.dart';
 import '../widgets/laskurin_saatimet.dart';
 import '../widgets/tulos_kortti.dart';
 import '../widgets/laite_lista.dart';
@@ -22,8 +22,15 @@ class SahkonkulutusSivu extends StatefulWidget {
 
 class _SahkonkulutusSivuState extends State<SahkonkulutusSivu> {
   final LaiteVarasto _varasto = LaiteVarasto();
+
   final PorssisahkoPalvelu _porssiPalvelu =
       PorssisahkoPalvelu();
+
+  final KokonaishintaAsetuksetPalvelu _kokonaishintaPalvelu =
+      KokonaishintaAsetuksetPalvelu();
+
+  KokonaishintaAsetukset _kokonaishintaAsetukset =
+      const KokonaishintaAsetukset();
 
   late final TextEditingController _tehoController;
   late final TextEditingController _hintaController;
@@ -43,6 +50,7 @@ class _SahkonkulutusSivuState extends State<SahkonkulutusSivu> {
   bool _ladataan = true;
   bool _tallennetaan = false;
   bool _haetaanSaastohintoja = false;
+
   String? _saastoVirhe;
 
   @override
@@ -59,6 +67,7 @@ class _SahkonkulutusSivuState extends State<SahkonkulutusSivu> {
 
     _lataaLaitteet();
     _haeSaastohinnat();
+    _lataaKokonaishintaAsetukset();
   }
 
   @override
@@ -68,6 +77,31 @@ class _SahkonkulutusSivuState extends State<SahkonkulutusSivu> {
     _porssiPalvelu.dispose();
     super.dispose();
   }
+
+  Future<void> _lataaKokonaishintaAsetukset() async {
+    try {
+      final asetukset =
+          await _kokonaishintaPalvelu.haeAsetukset();
+
+      if (!mounted) return;
+
+      setState(() {
+        _kokonaishintaAsetukset = asetukset;
+      });
+    } catch (e) {
+      debugPrint(
+        'Kokonaishinnan asetusten lataaminen epäonnistui: $e',
+      );
+    }
+  }
+
+  double get _lisatSntKwh =>
+      _kokonaishintaAsetukset.lisatYhteensaSntKwh;
+
+  double get _kokonaishintaSntKwh =>
+      _kokonaishintaAsetukset.lisaaHintaan(
+        _hintaSntPerKwh,
+      );
 
   Future<void> _lataaLaitteet() async {
     try {
@@ -124,7 +158,9 @@ class _SahkonkulutusSivuState extends State<SahkonkulutusSivu> {
         }
       });
     } catch (e) {
-      debugPrint('Säästölaskurin hintojen haku epäonnistui: $e');
+      debugPrint(
+        'Säästölaskurin hintojen haku epäonnistui: $e',
+      );
 
       if (!mounted) return;
 
@@ -145,7 +181,9 @@ class _SahkonkulutusSivuState extends State<SahkonkulutusSivu> {
     try {
       await _varasto.tallennaLaitteet(_laitteet);
     } catch (e) {
-      debugPrint('Laitteiden tallentaminen epäonnistui: $e');
+      debugPrint(
+        'Laitteiden tallentaminen epäonnistui: $e',
+      );
 
       if (!mounted) return;
 
@@ -192,21 +230,27 @@ class _SahkonkulutusSivuState extends State<SahkonkulutusSivu> {
   double get _kustannusEuroa {
     return LaskentaPalvelu.laskeKustannusEuroa(
       kulutusKwh: _kulutusKwh,
-      hintaSntPerKwh: _hintaSntPerKwh,
+      hintaSntPerKwh: _kokonaishintaSntKwh,
     );
   }
 
   double get _yhteisKulutus {
     return _laitteet.fold<double>(
       0,
-      (summa, laite) => summa + laite.kulutusKwh(_kerroin),
+      (summa, laite) =>
+          summa + laite.kulutusKwh(_kerroin),
     );
   }
 
   double get _yhteisKustannus {
     return _laitteet.fold<double>(
       0,
-      (summa, laite) => summa + laite.kustannusEuroa(_kerroin),
+      (summa, laite) =>
+          summa +
+          laite.kustannusEuroa(
+            _kerroin,
+            lisatSntKwh: _lisatSntKwh,
+          ),
     );
   }
 
@@ -330,7 +374,9 @@ class _SahkonkulutusSivuState extends State<SahkonkulutusSivu> {
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('${uusiLaite.nimi} lisätty laitelistaan.'),
+        content: Text(
+          '${uusiLaite.nimi} lisätty laitelistaan.',
+        ),
       ),
     );
   }
@@ -383,11 +429,13 @@ class _SahkonkulutusSivuState extends State<SahkonkulutusSivu> {
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
+              onPressed: () =>
+                  Navigator.of(dialogContext).pop(false),
               child: const Text('Peruuta'),
             ),
             FilledButton(
-              onPressed: () => Navigator.of(dialogContext).pop(true),
+              onPressed: () =>
+                  Navigator.of(dialogContext).pop(true),
               child: const Text('Poista'),
             ),
           ],
@@ -422,11 +470,13 @@ class _SahkonkulutusSivuState extends State<SahkonkulutusSivu> {
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
+              onPressed: () =>
+                  Navigator.of(dialogContext).pop(false),
               child: const Text('Peruuta'),
             ),
             FilledButton(
-              onPressed: () => Navigator.of(dialogContext).pop(true),
+              onPressed: () =>
+                  Navigator.of(dialogContext).pop(true),
               child: const Text('Tyhjennä'),
             ),
           ],
@@ -456,11 +506,13 @@ class _SahkonkulutusSivuState extends State<SahkonkulutusSivu> {
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
+              onPressed: () =>
+                  Navigator.of(dialogContext).pop(false),
               child: const Text('Peruuta'),
             ),
             FilledButton(
-              onPressed: () => Navigator.of(dialogContext).pop(true),
+              onPressed: () =>
+                  Navigator.of(dialogContext).pop(true),
               child: const Text('Palauta'),
             ),
           ],
@@ -509,7 +561,12 @@ class _SahkonkulutusSivuState extends State<SahkonkulutusSivu> {
               child: CircularProgressIndicator(),
             )
           : ListView(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
+              padding: const EdgeInsets.fromLTRB(
+                16,
+                16,
+                16,
+                100,
+              ),
               children: [
                 _esittely(context),
                 const SizedBox(height: 16),
@@ -727,7 +784,7 @@ class _SahkonkulutusSivuState extends State<SahkonkulutusSivu> {
           valittuLaite: _valittuLaite,
           tehoW: _tehoW,
           tunnitPaivassa: _tunnitPaivassa,
-          hintaSntPerKwh: _hintaSntPerKwh,
+          hintaSntPerKwh: _kokonaishintaSntKwh,
           nykyinenKulutusKwh: _kulutusKwh,
           nykyinenKustannusEuroa: _kustannusEuroa,
           laitteidenMaara: _laitteet.length,
@@ -835,6 +892,9 @@ class _SahkonkulutusSivuState extends State<SahkonkulutusSivu> {
               child: Text(
                 'Laskelmat perustuvat laitteiden ilmoitettuun tehoon, '
                 'päivittäiseen käyttöaikaan ja sähkön hintaan. '
+                'Käytössä olevat siirto- ja marginaalilisät '
+                'huomioidaan kustannuksissa. '
+                'Pörssisähkön hinnassa ALV 25,5 % on jo mukana. '
                 'Säästölaskurin arvio perustuu saatavilla oleviin '
                 'pörssisähkön hintoihin. Todellinen kulutus ja säästö '
                 'voivat vaihdella.',
