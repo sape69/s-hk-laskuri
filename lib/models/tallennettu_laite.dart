@@ -1,4 +1,3 @@
-
 enum Aikavali { paiva, kuukausi, vuosi }
 
 class LaitePreset {
@@ -61,8 +60,21 @@ class TallennettuLaite {
         paivakerroin;
   }
 
-  double kustannusEuroa(int kerroin) =>
-      kulutusKwh(kerroin) * (hintaSntPerKwh / 100.0);
+  /// Laskee laitteen kustannuksen.
+  ///
+  /// lisatSntKwh sisältää asetuksissa käyttöön otetut
+  /// siirto- ja marginaalilisät yhteensä.
+  ///
+  /// Oletusarvo 0.0 säilyttää vanhojen kutsujen toiminnan.
+  double kustannusEuroa(
+    int kerroin, {
+    double lisatSntKwh = 0.0,
+  }) {
+    final kokonaishinta =
+        hintaSntPerKwh + lisatSntKwh;
+
+    return kulutusKwh(kerroin) * (kokonaishinta / 100.0);
+  }
 
   Map<String, dynamic> toJson() => {
         'id': id,
