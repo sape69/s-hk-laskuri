@@ -296,6 +296,7 @@ class _VarttihinnatKorttiState extends State<VarttihinnatKortti> {
     });
   }
 
+  // Korjattu: painikkeiden tekstit eivät enää jakaudu kahdelle riville.
   Widget _paivaPainike({
     required String teksti,
     required int paiva,
@@ -303,11 +304,20 @@ class _VarttihinnatKorttiState extends State<VarttihinnatKortti> {
   }) {
     final valittu = _valittuPaiva == paiva;
 
+    final lapsi = FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text(
+        teksti,
+        maxLines: 1,
+        softWrap: false,
+      ),
+    );
+
     if (!saatavilla) {
       return Expanded(
         child: OutlinedButton(
           onPressed: null,
-          child: Text(teksti),
+          child: lapsi,
         ),
       );
     }
@@ -316,11 +326,11 @@ class _VarttihinnatKorttiState extends State<VarttihinnatKortti> {
       child: valittu
           ? FilledButton(
               onPressed: () => _valitsePaiva(paiva),
-              child: Text(teksti),
+              child: lapsi,
             )
           : OutlinedButton(
               onPressed: () => _valitsePaiva(paiva),
-              child: Text(teksti),
+              child: lapsi,
             ),
     );
   }
